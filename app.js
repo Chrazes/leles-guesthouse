@@ -245,15 +245,26 @@ function ask(text) {
     log.scrollTop = log.scrollHeight;
   }
 }
-function toggleChat(open) {
+const WELCOME = `Hello! And welcome to ${CONFIG.name} website, how may I assist you today?
+
+I can help you with:
+• Booking a date
+• Checking if a date is available
+• Rates and the price for your group
+• Check-in and check-out times
+• Payment and the down payment
+• Our location and contact details`;
+
+function toggleChat(open, focus = true) {
   $("chat").hidden = !open;
   $("chat-toggle").setAttribute("aria-expanded", open);
   if (!open) return $("chat-toggle").focus();
-  if (!log.children.length) say(`Hi! I am the ${CONFIG.name} auto-reply bot. Ask me about rates, available dates, check-in times or how to book.`, "bot");
-  $("chat-input").focus();
+  if (!log.children.length) say(WELCOME, "bot");
+  if (focus) $("chat-input").focus();
 }
 $("chat-toggle").onclick = () => toggleChat($("chat").hidden);
 $("chat-close").onclick = () => toggleChat(false);
 $("chat").onkeydown = e => { if (e.key === "Escape") toggleChat(false); };
 $("chat-chips").onclick = e => { if (e.target.dataset.q) ask(e.target.dataset.q); };
 $("chat-form").onsubmit = e => { e.preventDefault(); ask($("chat-input").value); $("chat-input").value = ""; };
+toggleChat(true, false); // greets the visitor as soon as the page loads; without focus, so a phone's keyboard stays closed
