@@ -28,18 +28,36 @@ function quote({ checkIn, nights, pax, exclusive }, r) {
   return { lines, total: lines.reduce((sum, l) => sum + l.amount, 0) };
 }
 
-// Finds "2027-03-15" or "March 15" / "mar 15, 2027" in a chat message. No year means the next such date.
-function findDate(text, today) {
+const GUEST_WORDS = "pax|people|persons?|guests?|adults?|heads?|katao|tao"; // also used by the chat bot in app.js
+const MONTH = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?\\s+";
+const DAY = "(\\d{1,2})(?!\\d)(?:st|nd|rd|th)?";
+const YEAR = "(?:,?\\s+(\\d{4}))?";
+// A date, optionally followed by "-" or "to" and a second date. A number of guests or nights after the dash is not a date ("Dec 24 - 25 pax").
+const STAY = new RegExp(`\\b${MONTH}${DAY}${YEAR}(?:\\s*(?:-|–|—|to|until|hanggang)\\s*(?:${MONTH})?${DAY}(?!\\s*(?:${GUEST_WORDS}|nights?|gabi))${YEAR})?\\b`);
+
+// Finds a date ("2027-03-15", "March 15", "mar 15, 2027") or a stay ("Jan 1-2", "Jan 1 to 2", "Dec 30 - Jan 2") in a chat message.
+// Returns { checkIn, nights }. nights is set only for a stay: its second date is the check-out day. No year means the next such date.
+function findStay(text, today) {
   const iso = text.match(/\b\d{4}-\d{2}-\d{2}\b/);
-  const m = text.toLowerCase().match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?\b/);
-  if (!iso && !m) return null;
-  let s = iso && iso[0];
-  if (!s) {
-    const md = `${pad("janfebmaraprmayjunjulaugsepoctnovdec".indexOf(m[1]) / 3 + 1)}-${pad(m[2])}`;
-    s = `${m[3] || today.slice(0, 4)}-${md}`;
-    if (!m[3] && s < today) s = `${Number(today.slice(0, 4)) + 1}-${md}`;
+  if (iso) return toStr(toDate(iso[0])) === iso[0] ? { checkIn: iso[0] } : null;
+  const m = text.toLowerCase().match(STAY);
+  if (!m) return null;
+  const month = name => "janfebmaraprmayjunjulaugsepoctnovdec".indexOf(name) / 3;
+  const thisYear = Number(today.slice(0, 4)), year = Number(m[3] || m[6]);
+  const d = new Date(year || thisYear, month(m[1]), m[2]);
+  if (!year && toStr(d) < today) d.setFullYear(thisYear + 1);
+  let nights;
+  if (m[5]) {
+    const out = new Date(d.getFullYear(), m[4] ? month(m[4]) : d.getMonth(), m[5]);
+    if (out <= d) {
+      if (m[4] && m[6] && !m[3]) d.setFullYear(d.getFullYear() - 1); // "Dec 30 - Jan 2, 2027": the year is the check-out day's
+      else if (m[4]) out.setFullYear(out.getFullYear() + 1); // "Dec 30 - Jan 2"
+      else out.setMonth(out.getMonth() + 1); // "Jan 30 - 2"
+    }
+    if (out.getDate() !== Number(m[5])) return null;
+    nights = Math.round((out - d) / 864e5);
   }
-  return toStr(toDate(s)) === s ? s : null; // rejects dates like Feb 30
+  return d.getDate() === Number(m[2]) ? { checkIn: toStr(d), nights } : null; // rejects dates like Feb 30
 }
 
-if (typeof module !== "undefined") module.exports = { quote, addDays, firstBooked, findDate, downPayment };
+if (typeof module !== "undefined") module.exports = { quote, addDays, firstBooked, findStay, downPayment };

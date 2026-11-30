@@ -1,6 +1,6 @@
 // Run: node test.js
 const assert = require("node:assert/strict");
-const { quote, addDays, firstBooked, findDate } = require("./quote.js");
+const { quote, addDays, firstBooked, findStay } = require("./quote.js");
 
 const r = { perPerson: 500, perPersonPeak: 700, perPersonPeakWeekend: 1000, peakMonths: [3, 4], weekendDays: [6, 0], groupMin: 20, groupMax: 30, groupPrice: 16000, exclusivePrice: 25000, exclusivePax: 50 };
 const total = (pax, checkIn = "2027-01-10", nights = 1, exclusive = false) => quote({ checkIn, nights, pax, exclusive }, r).total;
@@ -43,6 +43,20 @@ assert.equal(firstBooked("2026-12-23", 3, ["2026-12-25"]), "2026-12-25");
 assert.equal(firstBooked("2026-12-23", 2, ["2026-12-25"]), undefined); // checking out on a booked day is fine
 
 const today = "2026-11-30";
+const findDate = (text, today) => findStay(text, today)?.checkIn ?? null;
+// "-" and "to" between two dates mean a stay: check-in on the first, check-out on the second
+const stay = text => { const s = findStay(text, today); return s && [s.checkIn, s.nights]; };
+assert.deepEqual(stay("January 1-2"), ["2027-01-01", 1]);
+assert.deepEqual(stay("jan 1 to 3 for 10 pax"), ["2027-01-01", 2]);
+assert.deepEqual(stay("Jan 1 – 3"), ["2027-01-01", 2]);
+assert.deepEqual(stay("jan 30 - feb 2"), ["2027-01-30", 3]);
+assert.deepEqual(stay("jan 30-2"), ["2027-01-30", 3]);
+assert.deepEqual(stay("Dec 30 - Jan 2"), ["2026-12-30", 3]);
+assert.deepEqual(stay("Dec 30 - Jan 2, 2027"), ["2026-12-30", 3]);
+assert.deepEqual(stay("March 13th-15th, 2028"), ["2028-03-13", 2]);
+assert.deepEqual(stay("Dec 24 - 25 pax"), ["2026-12-24", undefined]); // 25 guests, not the 25th
+assert.deepEqual(stay("march 15"), ["2027-03-15", undefined]);
+assert.equal(stay("feb 27-30"), null);
 assert.equal(findDate("is march 15 available?", today), "2027-03-15");
 assert.equal(findDate("Dec 24 for 25 pax", today), "2026-12-24");
 assert.equal(findDate("nov 30", today), "2026-11-30");

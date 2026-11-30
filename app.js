@@ -22,6 +22,7 @@ $("rate-cards").innerHTML = [
 const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 const tooMany = `We can host up to ${CONFIG.maxGuests} guests at a time.`;
 const roomsSummary = `${CONFIG.rooms.reduce((n, [rooms]) => n + rooms, 0)} rooms for up to ${CONFIG.maxGuests} guests.`;
+const roomList = CONFIG.rooms.map(([rooms, guests]) => `• ${plural(rooms, "room")} for ${guests} guests each`).join("\n");
 $("room-cards").innerHTML = CONFIG.rooms.map(([rooms, guests]) => `<article class="card"><h3>${plural(rooms, "room")}</h3><p class="price">${guests}</p><p>guests per room</p></article>`).join("");
 $("rules-list").innerHTML = CONFIG.houseRules.map(rule => `<li>${rule}</li>`).join("");
 
@@ -170,31 +171,34 @@ const ANSWERS = [
   [/pay|deposit|gcash|down ?payment|refund|cancel|bank/, policy + (CONFIG.bookingEndpoint ? "\nSend a booking request on this page and we will email you the payment details." : "\nFor the payment details, please message us:\n" + contactText)],
   [/check.?in|check.?out|what time|oras|early|late/, `Check-in is ${CONFIG.checkIn} and check-out is ${CONFIG.checkOut}.`],
   [/exclusive|private|whole/, `Exclusive use of the whole guesthouse is ${peso(R.exclusivePrice)} per night for up to ${R.exclusivePax} guests.`],
-  [/rate|price|how much|magkano|cost|bayad|hm\b/, `Per night: ${peso(R.perPerson)} per person. In ${peakLabel} (peak season): ${peso(R.perPersonPeak)} on weekdays, ${peso(R.perPersonPeakWeekend)} on weekends (${weekendLabel}). Groups of ${R.groupMin}–${R.groupMax}: ${peso(R.groupPrice)} flat. Exclusive use: ${peso(R.exclusivePrice)} for up to ${R.exclusivePax} guests.\nTell me your date and number of guests for an exact price.`],
+  [/rate|price|how much|magkano|cost|bayad|hm\b|peak|season|weekend|weekday/, `Per night: ${peso(R.perPerson)} per person. In ${peakLabel} (peak season): ${peso(R.perPersonPeak)} on weekdays, ${peso(R.perPersonPeakWeekend)} on weekends (${weekendLabel}). Groups of ${R.groupMin}–${R.groupMax}: ${peso(R.groupPrice)} flat. Exclusive use: ${peso(R.exclusivePrice)} for up to ${R.exclusivePax} guests.\nTell me your date and number of guests for an exact price.`],
+  [/night|how long|gabi/, `You can book 1 to ${form.nights.max} nights. Prices are per night. Check-in is ${CONFIG.checkIn} and check-out is ${CONFIG.checkOut}.\nTell me your dates, for example "January 1-2", and I will check them.`],
+  [/max|\bmost\b|limit|capacity|kasya|ilan|how many.*(people|guest|pax|person|head|tao)/, `${tooMany}\n${roomList}`],
   [/avail|vacan|bakante|date|schedule|kailan/, `Tell me the date, for example "March 15", and I will check it. You can also see the calendar on this page.`],
   [/book|reserv/, "Use the booking form on this page: pick your date and number of guests, see your price, then send us the request. Or tell me your date and number of guests here.\n" + policy],
   [/where|location|address|saan|map|direction/, CONFIG.address ? `We are at: ${CONFIG.address}` : "Please message us for directions:\n" + contactText],
   [/rule|allowed|bawal|fined|penalt|drunk|litter/, "House rules:\n" + CONFIG.houseRules.map(rule => "• " + rule).join("\n") + "\n" + CONFIG.houseRulesNote],
-  [/room|bed|sleep|capacity|kasya|accommodat|how many (people|guests|pax|persons)/, roomsSummary + "\n" + CONFIG.rooms.map(([rooms, guests]) => `• ${plural(rooms, "room")} for ${guests} guests each`).join("\n")],
-  [/pool|kitchen|cook|amenit|air.?con|parking|facilit|wi-?fi|internet/, "We have a swimming pool, air-conditioned rooms, WiFi, a kitchen and dining area, a lounge, a roof deck and parking. See the photos on this page."],
+  [/room|bed|sleep|accommodat/, roomsSummary + "\n" + roomList],
+  [/pool|kitchen|cook|amenit|air.?con|parking|facilit|wi-?fi|internet|roof|deck|lounge|dining/, "We have a swimming pool, air-conditioned rooms, WiFi, a kitchen and dining area, a lounge, a roof deck and parking. See the photos on this page."],
   [/contact|phone|number|call|email|facebook|messenger|talk|owner|human/, "You can reach us here:\n" + contactText],
   [/thank|salamat/, "You're welcome! Anything else?"],
   [/\b(hi|hello|hey|kumusta|kamusta)\b|good (morning|afternoon|evening)/, "Hello! Ask me about rates, available dates, check-in times or how to book."],
 ];
 
-const ctx = {}; // date, guests and exclusive use mentioned so far in the chat
+const ctx = {}; // date, nights, guests and exclusive use mentioned so far in the chat
+const PAX = new RegExp(`(\\d+)\\s*(?:${GUEST_WORDS})|^\\s*(\\d+)\\s*$`); // "25 pax", or just "25"
 // A date of each kind (regular, peak weekday, peak weekend), for prices quoted without a date.
 function sampleDate(peak, weekend) {
   for (let d = "2001-01-01"; d < "2002-01-01"; d = addDays(d, 1)) if (isPeak(d, R) === peak && isWeekend(d, R) === weekend) return d;
   return "2001-01-01";
 }
 
-function priceText(pax, date) {
-  const price = d => quote({ checkIn: d, nights: 1, pax, exclusive: !!ctx.exclusive }, R).total;
+function priceText(pax, date, nights) {
+  const price = (d, n = 1) => quote({ checkIn: d, nights: n, pax, exclusive: !!ctx.exclusive }, R).total;
   const who = `${pax} guest${pax > 1 ? "s" : ""}${ctx.exclusive ? ", exclusive use" : ""}`;
-  const regular = price(date || sampleDate(false, false)), weekday = price(sampleDate(true, false)), weekend = price(sampleDate(true, true));
+  const regular = date ? price(date, nights) : price(sampleDate(false, false)), weekday = price(sampleDate(true, false)), weekend = price(sampleDate(true, true));
   if (regular == null) return `For exclusive stays of more than ${R.exclusivePax} guests we quote directly. Please message us:\n${contactText}`;
-  if (date) return `${who}: ${peso(regular)} for one night.`;
+  if (date) return `${who}: ${peso(regular)} for ${plural(nights, "night")}.`;
   return (regular === weekday && regular === weekend ? `${who}: ${peso(regular)} per night.`
     : `${who}: ${peso(regular)} per night. In ${peakLabel} (peak season): ${peso(weekday)} on weekdays, ${peso(weekend)} on weekends.`)
     + "\nTell me your date and I will check if it is free.";
@@ -203,23 +207,28 @@ function priceText(pax, date) {
 function reply(text) {
   const t = text.toLowerCase();
   ctx.offer = false; // set when the answer is about a free date and a number of guests, so ask() adds a booking link
-  const date = findDate(t, today);
-  const pax = Number((t.match(/(\d+)\s*(?:pax|people|persons?|guests?|adults?|heads?|katao|tao)|^\s*(\d+)\s*$/) || []).slice(1).find(Boolean)) || 0;
-  if (date) ctx.date = date;
+  const stay = findStay(t, today); // "March 15", or a stay like "January 1-2"
+  const pax = Number((t.match(PAX) || []).slice(1).find(Boolean)) || 0;
+  const nights = Number((t.match(/(\d+)\s*(?:nights?|gabi)/) || [])[1]) || stay?.nights;
+  if (stay) ctx.date = stay.checkIn;
+  if (nights) ctx.nights = nights;
   if (pax) ctx.pax = pax;
   if (/not exclusive|shared|per (person|head)/.test(t)) ctx.exclusive = false;
   else if (/exclusive|whole (place|house)/.test(t)) ctx.exclusive = true;
-  if (date || pax) {
+  if (stay || pax || nights) {
+    const n = ctx.nights || 1;
     if (ctx.pax > CONFIG.maxGuests) { delete ctx.pax; return tooMany; }
+    if (n > form.nights.max) { delete ctx.nights; return `You can book up to ${form.nights.max} nights here. For a longer stay, please contact us:\n${contactText}`; }
     if (ctx.date && ctx.date < today) { delete ctx.date; return "That date has already passed. Which date would you like?"; }
-    if (ctx.date && CONFIG.booked.includes(ctx.date)) { const d = ctx.date; delete ctx.date; return `Sorry, ${niceDate(d)} is already booked. Tell me another date, or see the calendar on this page.`; }
-    const free = ctx.date ? `${niceDate(ctx.date)} is available. ` : "";
+    const clash = ctx.date && firstBooked(ctx.date, n, CONFIG.booked);
+    if (clash) { delete ctx.date; return `Sorry, ${niceDate(clash)} is already booked. Tell me another date, or see the calendar on this page.`; }
+    const free = ctx.date ? `${niceDate(ctx.date)} to ${niceDate(addDays(ctx.date, n))} (${plural(n, "night")}) is available. ` : "";
     if (!ctx.pax) return free + "How many guests are coming?";
     ctx.offer = !!ctx.date;
-    return free + priceText(ctx.pax, ctx.date);
+    return free + priceText(ctx.pax, ctx.date, n);
   }
   for (const [pattern, answer] of ANSWERS) if (pattern.test(t)) return answer;
-  return "Sorry, I can only answer questions about rates, dates, check-in and booking. For anything else, please contact us:\n" + contactText;
+  return "Sorry, I can only answer questions about rates, rooms, dates, check-in and booking. For anything else, please contact us:\n" + contactText;
 }
 
 const log = $("chat-log");
@@ -232,13 +241,14 @@ function say(text, who) {
   return p;
 }
 // The link under a price answer: fills the booking form with the date and guests from the chat, then goes to it.
-function bookLink({ date, pax, exclusive }) {
+function bookLink({ date, pax, exclusive, nights = 1 }) {
   const a = document.createElement("a");
   a.href = "#book-form";
   a.className = "btn";
   a.textContent = "Book this date";
   a.onclick = () => {
     form.checkin.value = date;
+    form.nights.value = nights;
     form.pax.value = pax;
     form.exclusive.checked = !!exclusive;
     view.setFullYear(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, 1); // show that month in the calendar
