@@ -228,7 +228,7 @@ function say(text, who) {
   p.className = who;
   p.textContent = text;
   log.append(p);
-  log.scrollTop = log.scrollHeight;
+  log.scrollTop = p.offsetTop - log.offsetTop; // start of the new message, so a long one (like the welcome) is not cut off at the top
   return p;
 }
 // The link under a price answer: fills the booking form with the date and guests from the chat, then goes to it.
