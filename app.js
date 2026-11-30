@@ -257,6 +257,7 @@ I can help you with:
 
 function toggleChat(open, focus = true) {
   $("chat").hidden = !open;
+  $("chat-hello").hidden = true; // the phone greeting bubble has done its job once the chat is used
   $("chat-toggle").setAttribute("aria-expanded", open);
   if (!open) return $("chat-toggle").focus();
   if (!log.children.length) say(WELCOME, "bot");
@@ -267,4 +268,10 @@ $("chat-close").onclick = () => toggleChat(false);
 $("chat").onkeydown = e => { if (e.key === "Escape") toggleChat(false); };
 $("chat-chips").onclick = e => { if (e.target.dataset.q) ask(e.target.dataset.q); };
 $("chat-form").onsubmit = e => { e.preventDefault(); ask($("chat-input").value); $("chat-input").value = ""; };
-toggleChat(true, false); // greets the visitor as soon as the page loads; without focus, so a phone's keyboard stays closed
+
+// Greets the visitor as soon as the page loads: phones get a small bubble above the Chat button, wider screens the open chat.
+$("chat-hello-open").textContent = WELCOME.split("\n")[0];
+$("chat-hello-open").onclick = () => toggleChat(true);
+$("chat-hello-close").onclick = () => { $("chat-hello").hidden = true; };
+if (matchMedia("(max-width: 640px)").matches) $("chat-hello").hidden = false;
+else toggleChat(true, false); // without focus, so the page does not jump to the chat's text box
