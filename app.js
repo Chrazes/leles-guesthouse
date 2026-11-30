@@ -1,42 +1,83 @@
-// Page behaviour: rates, contact, calendar, booking form, chat bot. Settings live in config.js.
+// Page behaviour: language menu, rates, contact, calendar, booking form, chat bot. Settings live in config.js, translations in lang.js.
 
 const $ = id => document.getElementById(id);
 const R = CONFIG.rates;
 const today = toStr(new Date());
 const peso = n => "₱" + n.toLocaleString("en-PH");
-const niceDate = s => toDate(s).toLocaleDateString("en-PH", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-const peakLabel = R.peakMonths.map(m => new Date(2000, m - 1).toLocaleString("en", { month: "long" })).join(" and ");
-const weekendLabel = R.weekendDays.map(d => new Date(2001, 0, 7 + d).toLocaleString("en", { weekday: "long" })).join(" and "); // 7 Jan 2001 was a Sunday
-const policy = `A ${CONFIG.downPaymentPercent}% down payment is required to secure your date. The down payment is non-refundable. Online payment only.`;
 
-// ---- rates and contact, filled from config.js ----
+// ---- language: the one picked in the menu at the top of the page ----
 
-$("rate-cards").innerHTML = [
-  ["Regular season", R.perPerson, "per person, per night"],
-  ["Peak weekdays", R.perPersonPeak, `per person, per night, in ${peakLabel}`],
-  ["Peak weekends", R.perPersonPeakWeekend, `per person, per night, ${weekendLabel} in ${peakLabel}`],
-  [`Group of ${R.groupMin}–${R.groupMax}`, R.groupPrice, "flat rate per night"],
-  ["Exclusive use", R.exclusivePrice, `the whole guesthouse, up to ${R.exclusivePax} guests`],
-].map(([name, price, note]) => `<article class="card"><h3>${name}</h3><p class="price">${peso(price)}</p><p>${note}</p></article>`).join("");
+let lang = "en";
+try { lang = localStorage.getItem("lang") || lang; } catch {} // the browser may have storage switched off
+if (!LANGUAGES[lang]) lang = "en";
+const pageLocale = () => lang === "en" ? "en-PH" : lang; // for dates, months and weekdays, which the browser translates itself
+const fillIn = (text, values = {}) => text.replace(/\{(\w+)\}/g, (_, name) => values[name]);
+const T = (text, values) => fillIn(TEXT[text]?.[lang] || text, values); // the text in the picked language; a text that is not in lang.js stays as it is
 
+// Without a locale these are in English, for the chat bot and for the booking request that goes to the owner.
+const niceDate = (s, locale = "en-PH") => toDate(s).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+const listOf = (items, locale) => Intl.ListFormat ? new Intl.ListFormat(locale, { type: "conjunction" }).format(items) : items.join(", ");
+const peakNames = (locale = "en") => listOf(R.peakMonths.map(m => new Date(2000, m - 1).toLocaleString(locale, { month: "long" })), locale);
+const weekendNames = (locale = "en") => listOf(R.weekendDays.map(d => new Date(2001, 0, 7 + d).toLocaleString(locale, { weekday: "long" })), locale); // 7 Jan 2001 was a Sunday
+const peakLabel = peakNames(), weekendLabel = weekendNames();
+
+// Sentences the page shows in the picked language (t = T) and the chat bot uses in English (t = fillIn).
 const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
-const tooMany = `We can host up to ${CONFIG.maxGuests} guests at a time.`;
 const roomCount = CONFIG.rooms.reduce((n, [rooms]) => n + rooms, 0);
-const roomsSummary = `${roomCount} rooms for up to ${CONFIG.maxGuests} guests.`;
+const policyText = t => t("A {percent}% down payment is required to secure your date. The down payment is non-refundable. Online payment only.", { percent: CONFIG.downPaymentPercent });
+const tooManyText = t => t("We can host up to {n} guests at a time.", { n: CONFIG.maxGuests });
+const roomsText = t => t("{rooms} rooms for up to {guests} guests.", { rooms: roomCount, guests: CONFIG.maxGuests });
+const policy = policyText(fillIn), tooMany = tooManyText(fillIn), roomsSummary = roomsText(fillIn);
 const roomList = CONFIG.rooms.map(([rooms, guests]) => `• ${plural(rooms, "room")} for ${guests} guests each`).join("\n");
-$("room-cards").innerHTML = CONFIG.rooms.map(([rooms, guests]) => `<article class="card"><h3>${plural(rooms, "room")}</h3><p class="price">${guests}</p><p>guests per room</p></article>`).join("");
-$("rules-list").innerHTML = CONFIG.houseRules.map(rule => `<li>${rule}</li>`).join("");
-
-const fill = { checkIn: CONFIG.checkIn, checkOut: CONFIG.checkOut, from: peso(R.perPerson), address: CONFIG.address, policy, roomsSummary, houseRulesNote: CONFIG.houseRulesNote };
-for (const el of document.querySelectorAll("[data-fill]")) el.textContent = fill[el.dataset.fill];
 
 const channels = [
   CONFIG.phone && ["Call or text", CONFIG.phone, "tel:" + CONFIG.phone.replace(/[^+\d]/g, "")],
   CONFIG.messenger && ["Messenger", "m.me/" + CONFIG.messenger, "https://m.me/" + CONFIG.messenger],
   CONFIG.email && ["Email", CONFIG.email, "mailto:" + CONFIG.email],
 ].filter(Boolean);
-$("contact-list").innerHTML = channels.map(([label, text, href]) => `<li><span>${label}</span><a href="${href}">${text}</a></li>`).join("");
 const contactText = channels.map(([label, text]) => `${label}: ${text}`).join("\n");
+
+// Texts written in index.html (and its alt texts, labels and hints): each one that is in lang.js is swapped for the picked language.
+// The English is remembered, so the page can switch again.
+const english = new WeakMap();
+function translateStatic() {
+  const nodes = [...document.querySelectorAll("[alt], [aria-label], [placeholder]")].flatMap(el => ["alt", "aria-label", "placeholder"].map(name => el.getAttributeNode(name)).filter(Boolean));
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) if (!walker.currentNode.parentElement.closest("#chat-log")) nodes.push(walker.currentNode); // chat messages stay as they were said
+  for (const node of nodes) {
+    const now = node.nodeValue.trim(), text = english.get(node) ?? now;
+    if (!TEXT[text]) continue;
+    english.set(node, text);
+    node.nodeValue = node.nodeValue.replace(now, () => T(text));
+  }
+}
+
+// Everything the page shows: built from config.js and lang.js, and again each time another language is picked.
+function renderPage() {
+  const locale = pageLocale(), peak = peakNames(locale), times = { checkIn: T(CONFIG.checkIn), checkOut: T(CONFIG.checkOut) };
+  document.documentElement.lang = lang;
+  $("rate-cards").innerHTML = [
+    [T("Regular season"), R.perPerson, T("per person, per night")],
+    [T("Peak weekdays"), R.perPersonPeak, T("per person, per night, in {peak}", { peak })],
+    [T("Peak weekends"), R.perPersonPeakWeekend, T("per person, per night, {weekend} in {peak}", { weekend: weekendNames(locale), peak })],
+    [T("Group of {min}–{max}", { min: R.groupMin, max: R.groupMax }), R.groupPrice, T("flat rate per night")],
+    [T("Exclusive use"), R.exclusivePrice, T("the whole guesthouse, up to {n} guests", { n: R.exclusivePax })],
+  ].map(([name, price, note]) => `<article class="card"><h3>${name}</h3><p class="price">${peso(price)}</p><p>${note}</p></article>`).join("");
+  $("room-cards").innerHTML = CONFIG.rooms.map(([rooms, guests]) => `<article class="card"><h3>${rooms > 1 ? T("{n} rooms", { n: rooms }) : T("{n} room", { n: rooms })}</h3><p class="price">${guests}</p><p>${T("guests per room")}</p></article>`).join("");
+  $("rules-list").innerHTML = CONFIG.houseRules.map(rule => `<li>${T(rule)}</li>`).join("");
+  const fill = {
+    ...times, address: CONFIG.address, policy: policyText(T), roomsSummary: roomsText(T), houseRulesNote: T(CONFIG.houseRulesNote),
+    fromPrice: T("{price} per person", { price: peso(R.perPerson) }),
+    ratesLead: T("Prices are per night. Check-in is {checkIn}, check-out is {checkOut}.", times),
+  };
+  for (const el of document.querySelectorAll("[data-fill]")) el.textContent = fill[el.dataset.fill];
+  $("contact-list").innerHTML = channels.map(([label, text, href]) => `<li><span>${T(label)}</span><a href="${href}">${text}</a></li>`).join("");
+  $("cal-days").innerHTML = [0, 1, 2, 3, 4, 5, 6].map(d => `<span>${new Date(2001, 0, 7 + d).toLocaleString(locale, { weekday: "short" })}</span>`).join("");
+  translateStatic();
+  update(); // the calendar and the price
+  $("chat-hello-open").textContent = welcome().split("\n")[0];
+  if (log.children.length === 1) log.firstChild.textContent = welcome(); // only the greeting so far: say it in the new language
+}
 
 // ---- availability calendar ----
 
@@ -45,15 +86,15 @@ const view = new Date();
 view.setDate(1);
 
 function renderCal() {
-  const y = view.getFullYear(), m = view.getMonth();
-  $("cal-title").textContent = view.toLocaleString("en", { month: "long", year: "numeric" });
+  const y = view.getFullYear(), m = view.getMonth(), locale = pageLocale();
+  $("cal-title").textContent = view.toLocaleString(locale, { month: "long", year: "numeric" });
   $("cal-prev").disabled = toStr(view).slice(0, 7) <= today.slice(0, 7);
   let html = "<span></span>".repeat(view.getDay());
   for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) {
     const s = toStr(new Date(y, m, d));
     const booked = CONFIG.booked.includes(s), past = s < today;
     const cls = [booked && "booked", isPeak(s, R) && "peak", s === form.checkin.value && "picked"].filter(Boolean).join(" ");
-    html += `<button type="button" data-date="${s}" class="${cls}" ${booked || past ? "disabled" : ""} aria-label="${niceDate(s)}, ${booked ? "booked" : past ? "past" : "available"}">${d}</button>`;
+    html += `<button type="button" data-date="${s}" class="${cls}" ${booked || past ? "disabled" : ""} aria-label="${niceDate(s, locale)}, ${booked ? T("Booked") : past ? T("Past date") : T("Available")}">${d}</button>`;
   }
   $("cal-grid").innerHTML = html;
 }
@@ -72,28 +113,33 @@ form.checkin.min = today;
 form.pax.max = CONFIG.maxGuests;
 const readForm = () => ({ checkIn: form.checkin.value, nights: Number(form.nights.value), pax: Number(form.pax.value), exclusive: form.exclusive.checked });
 
+// quote.js writes each price line in English (the booking script emails the same lines); the page puts it in the picked language here.
+const lineLabel = label => label
+  .replace(/^Exclusive use, up to (\d+) guests$/, (_, n) => T("Exclusive use, up to {n} guests", { n }))
+  .replace(/^Group of (\d+)–(\d+)$/, (_, min, max) => T("Group of {min}–{max}", { min, max }))
+  .replace(/ peak (weekend|weekday)$/, (_, days) => " " + (days === "weekend" ? T("peak weekend") : T("peak weekday")));
+
 // Shows the price (or the problem) and returns the quote when the stay can be requested.
 function update() {
-  const b = readForm(), out = $("quote");
+  const b = readForm(), out = $("quote"), locale = pageLocale();
   renderCal();
   $("request").hidden = $("sent").hidden = true; // a request shown earlier no longer matches the form
   const clash = b.checkIn && b.nights >= 1 && b.nights <= 60 && firstBooked(b.checkIn, b.nights, CONFIG.booked);
-  const problem = b.checkIn && b.checkIn < today ? "That date has already passed."
-    : clash ? `Sorry, ${niceDate(clash)} is already booked. Please pick other dates.` : "";
+  const problem = b.checkIn && b.checkIn < today ? T("That date has already passed.")
+    : clash ? T("Sorry, {date} is already booked. Please pick other dates.", { date: niceDate(clash, locale) }) : "";
   form.checkin.setCustomValidity(problem);
   if (problem) { out.textContent = problem; return null; }
-  if (b.pax > CONFIG.maxGuests) { out.textContent = tooMany; return null; }
-  if (!b.checkIn || !form.pax.value) { out.textContent = "Pick a date and enter your number of guests to see your price."; return null; }
+  if (b.pax > CONFIG.maxGuests) { out.textContent = tooManyText(T); return null; }
+  if (!b.checkIn || !form.pax.value) { out.textContent = T("Pick a date and enter your number of guests to see your price."); return null; }
   const q = quote(b, R);
-  if (q.error) { out.textContent = q.error; return null; }
-  if (q.custom) out.textContent = `For exclusive stays of more than ${R.exclusivePax} guests, send your request and we will quote you directly.`;
-  else out.innerHTML = q.lines.map(l => `<div><span>${niceDate(l.date)} · ${l.label}</span><b>${peso(l.amount)}</b></div>`).join("")
-    + `<div class="total"><span>Total, ${b.nights} night${b.nights > 1 ? "s" : ""}</span><b>${peso(q.total)}</b></div>`
-    + `<div><span>${CONFIG.downPaymentPercent}% down payment to secure your date (non-refundable)</span><b>${peso(downPayment(q.total, CONFIG.downPaymentPercent))}</b></div>`;
+  if (q.error) { out.textContent = T(q.error); return null; }
+  if (q.custom) out.textContent = T("For exclusive stays of more than {n} guests, send your request and we will quote you directly.", { n: R.exclusivePax });
+  else out.innerHTML = q.lines.map(l => `<div><span>${niceDate(l.date, locale)} · ${lineLabel(l.label)}</span><b>${peso(l.amount)}</b></div>`).join("")
+    + `<div class="total"><span>${b.nights > 1 ? T("Total, {n} nights", { n: b.nights }) : T("Total, {n} night", { n: b.nights })}</span><b>${peso(q.total)}</b></div>`
+    + `<div><span>${T("{percent}% down payment to secure your date (non-refundable)", { percent: CONFIG.downPaymentPercent })}</span><b>${peso(downPayment(q.total, CONFIG.downPaymentPercent))}</b></div>`;
   return q;
 }
 form.addEventListener("input", update);
-update();
 
 // Nights the owner marked as Paid in the Google Sheet join the booked list from config.js.
 function loadBooked() {
@@ -113,9 +159,9 @@ form.addEventListener("submit", async e => {
   const b = readForm();
   const guest = { name: form.guest.value.trim(), mobile: form.mobile.value.trim(), email: form.email.value.trim(), notes: form.notes.value.trim() };
   if (CONFIG.bookingEndpoint) {
-    const button = form.querySelector("[type=submit]"), label = button.textContent;
+    const button = form.querySelector("[type=submit]"), text = button.firstChild, label = text.nodeValue; // the same text node is kept, so the language menu still finds it
     button.disabled = true;
-    button.textContent = "Sending…";
+    text.nodeValue = T("Sending…");
     try {
       // No JSON content type on purpose: it would make the browser ask Google's server for permission first, and that request is refused.
       const res = await fetch(CONFIG.bookingEndpoint, { method: "POST", body: JSON.stringify({ ...b, ...guest, shownTotal: q.total ?? null }), signal: AbortSignal.timeout(25000) });
@@ -123,7 +169,7 @@ form.addEventListener("submit", async e => {
       if (r.ok) return showSent(guest.email, r);
       if (r.error) { $("quote").textContent = r.error; loadBooked(); return; }
     } catch { /* the script could not be reached: the guest sends the request by hand instead */ }
-    finally { button.disabled = false; button.textContent = label; }
+    finally { button.disabled = false; text.nodeValue = label; }
   }
   showRequest(b, q, guest);
 });
@@ -131,13 +177,14 @@ form.addEventListener("submit", async e => {
 // The Google script has emailed the quotation and the payment details.
 function showSent(email, r) {
   $("sent-text").textContent = r.custom
-    ? `We received your request and will email your quotation and the payment details to ${email} shortly.`
-    : `We emailed your quotation and the payment details to ${email}. To secure your date, pay the ${peso(Number(r.downPayment))} down payment and reply to that email with your proof of payment. Check your spam folder if you cannot find it.`;
+    ? T("We received your request and will email your quotation and the payment details to {email} shortly.", { email })
+    : T("We emailed your quotation and the payment details to {email}. To secure your date, pay the {amount} down payment and reply to that email with your proof of payment. Check your spam folder if you cannot find it.", { email, amount: peso(Number(r.downPayment)) });
   $("sent").hidden = false;
   $("sent").focus();
 }
 
 // Without the Google script (not set up, or not reachable) the guest sends the request by Messenger or email.
+// The request itself is always in English: the owner reads it.
 function showRequest(b, q, guest) {
   const text = [
     `Hi ${CONFIG.name}! I would like to book:`,
@@ -304,7 +351,7 @@ function bookLink({ date, pax, exclusive, nights = 1 }) {
   const a = document.createElement("a");
   a.href = "#book-form";
   a.className = "btn";
-  a.textContent = "Book this date";
+  a.textContent = T("Book this date");
   a.onclick = () => {
     form.checkin.value = date;
     form.nights.value = nights;
@@ -332,30 +379,40 @@ async function translate(text, from, to) {
 const translateAnswer = async (text, to) => (await Promise.all(text.split("\n").map(async line =>
   contactText.includes(line) ? line : (await translate(line, "en", to))?.text || line))).join("\n");
 
-async function answer(text) {
-  const t = text.toLowerCase(), letters = /\p{L}/u.test(text);
-  if (FILIPINO.test(t)) ctx.fil = true; // answer in the language of the guest's last clear message
-  else if (ENGLISH.test(t)) ctx.fil = false;
-  const homeWords = FILIPINO.test(t.replace(SHARED, "")) || ENGLISH.test(t.replace(SHARED, "")); // words that only English or Filipino has
-  // English and Filipino messages are answered right here and are never sent to the translator.
-  const home = !ctx.lang && !OTHER_SCRIPT.test(text);
-  let out = home ? reply(text) || (homeWords ? sorry() : "") : "", p, tr;
-  if (!out) {
-    p = say("…", "bot"); // the translator takes a moment
-    tr = letters ? await translate(text, "autodetect", "en") : null;
-    if (tr) {
-      // A short message is too little to tell its language ("hm po" comes back as German). So the chat only changes language on a message
-      // in another alphabet, in the language of the guest's phone, or of four words or more without English or Filipino words.
-      const sure = OTHER_SCRIPT.test(text) || tr.lang.slice(0, 2) === navigator.language.slice(0, 2)
-        || text.trim().split(/\s+/).length > 3 && (HOME.test(tr.lang) || !homeWords);
-      if (sure) ctx.lang = HOME.test(tr.lang) ? "" : tr.lang;
+// question: the English behind one of the quick-question buttons, which needs no language guessing.
+async function answer(text, question) {
+  let out, p, translator = true; // translator: false when it has just failed, so the answer is not sent to it as well
+  if (question) out = reply(question) || sorry();
+  else {
+    const t = text.toLowerCase(), letters = /\p{L}/u.test(text);
+    if (FILIPINO.test(t)) ctx.fil = true; // answer in the language of the guest's last clear message
+    else if (ENGLISH.test(t)) ctx.fil = false;
+    const homeWords = FILIPINO.test(t.replace(SHARED, "")) || ENGLISH.test(t.replace(SHARED, "")); // words that only English or Filipino has
+    // English and Filipino messages are answered right here and are never sent to the translator.
+    const home = !ctx.lang && !OTHER_SCRIPT.test(text);
+    out = home ? reply(text) || (homeWords ? sorry() : "") : "";
+    if (!out) {
+      p = say("…", "bot"); // the translator takes a moment
+      const tr = letters ? await translate(text, "autodetect", "en") : null;
+      if (tr) {
+        // A short message is too little to tell its language ("hm po" comes back as German). So the chat only changes language on a message
+        // in another alphabet, in the language of the guest's phone, or of four words or more without English or Filipino words.
+        const sure = OTHER_SCRIPT.test(text) || tr.lang.slice(0, 2) === navigator.language.slice(0, 2)
+          || text.trim().split(/\s+/).length > 3 && (HOME.test(tr.lang) || !homeWords);
+        if (sure) ctx.lang = HOME.test(tr.lang) ? "" : tr.lang;
+      }
+      translator = !!tr || !letters;
+      if (ctx.lang) ctx.fil = false;
+      if (!home && !(ctx.lang && tr)) out = reply(text); // English or Filipino after all, only numbers, or no translator
+      if (!out && tr) out = reply(tr.text); // the message in English
+      out ||= sorry();
     }
-    if (ctx.lang) ctx.fil = false;
-    if (!home && !(ctx.lang && tr)) out = reply(text); // English or Filipino after all, only numbers, or no translator
-    if (!out && tr) out = reply(tr.text); // the message in English
-    out ||= sorry();
   }
-  const shown = ctx.lang && (tr || !letters) ? await translateAnswer(out, ctx.lang) : out;
+  let shown = out;
+  if (ctx.lang && translator) {
+    p ||= say("…", "bot");
+    shown = await translateAnswer(out, ctx.lang);
+  }
   if (p) p.textContent = shown;
   else p = say(shown, "bot");
   p.lang = shown !== out ? ctx.lang : ctx.fil ? "fil" : ""; // so screen readers pronounce the answer properly
@@ -363,41 +420,57 @@ async function answer(text) {
   log.scrollTop = ctx.offer ? log.scrollHeight : p.offsetTop - log.offsetTop;
 }
 let turn = Promise.resolve(); // answers come one at a time and in order, even when the guest types fast
-function ask(text) {
+function ask(text, question) {
   if (!text.trim()) return;
   say(text, "me");
-  turn = turn.then(() => answer(text)).catch(console.error);
+  turn = turn.then(() => answer(text, question)).catch(console.error);
 }
-const WELCOME = `Hello! And welcome to ${CONFIG.name} website, how may I assist you today?
-
-I can help you with:
-• Booking a date
-• Checking if a date is available
-• Rates and the price for your group
-• Rooms and house rules
-• Check-in and check-out times
-• Payment and the down payment
-• Our location and contact details
-
-You can chat in any language. Other languages go through an online translator.`;
+const welcome = () => [
+  T("Hello! And welcome to {name} website, how may I assist you today?", { name: CONFIG.name }),
+  "",
+  T("I can help you with:"),
+  T("• Booking a date"),
+  T("• Checking if a date is available"),
+  T("• Rates and the price for your group"),
+  T("• Rooms and house rules"),
+  T("• Check-in and check-out times"),
+  T("• Payment and the down payment"),
+  T("• Our location and contact details"),
+  "",
+  T("You can chat in any language. Other languages go through an online translator."),
+].join("\n");
 
 function toggleChat(open, focus = true) {
   $("chat").hidden = !open;
   $("chat-hello").hidden = true; // the phone greeting bubble has done its job once the chat is used
   $("chat-toggle").setAttribute("aria-expanded", open);
   if (!open) return $("chat-toggle").focus();
-  if (!log.children.length) say(WELCOME, "bot");
+  if (!log.children.length) say(welcome(), "bot");
   if (focus) $("chat-input").focus();
 }
 $("chat-toggle").onclick = () => toggleChat($("chat").hidden);
 $("chat-close").onclick = () => toggleChat(false);
 $("chat").onkeydown = e => { if (e.key === "Escape") toggleChat(false); };
-$("chat-chips").onclick = e => { if (e.target.dataset.q) ask(e.target.dataset.q); };
+$("chat-chips").onclick = e => { if (e.target.dataset.q) ask(T(e.target.dataset.q), e.target.dataset.q); };
 $("chat-form").onsubmit = e => { e.preventDefault(); ask($("chat-input").value); $("chat-input").value = ""; };
 
 // Greets the visitor as soon as the page loads: phones get a small bubble above the Chat button, wider screens the open chat.
-$("chat-hello-open").textContent = WELCOME.split("\n")[0];
 $("chat-hello-open").onclick = () => toggleChat(true);
 $("chat-hello-close").onclick = () => { $("chat-hello").hidden = true; };
 if (matchMedia("(max-width: 640px)").matches) $("chat-hello").hidden = false;
 else toggleChat(true, false); // without focus, so the page does not jump to the chat's text box
+
+// ---- language menu ----
+
+function setLanguage(code) {
+  lang = code;
+  try { localStorage.setItem("lang", lang); } catch {} // remembered for the guest's next visit
+  // The chat follows the page: Taglish answers on the Filipino page, answers through the translator on the others.
+  ctx.fil = lang === "fil";
+  ctx.lang = HOME.test(lang) ? "" : lang === "zh" ? "zh-CN" : lang;
+  renderPage();
+}
+$("lang").innerHTML = Object.entries(LANGUAGES).map(([code, name]) => `<option value="${code}">${name}</option>`).join("");
+$("lang").value = lang;
+$("lang").onchange = e => setLanguage(e.target.value);
+setLanguage(lang);

@@ -21,6 +21,7 @@
 <header class="top">
   <a class="logo" href="#top">Lele's Guesthouse</a>
   <nav aria-label="Main">
+    <select id="lang" aria-label="Language"></select>
     <a href="#about">The place</a>
     <a href="#rates">Rates</a>
     <a href="#gallery">Photos</a>
@@ -43,7 +44,7 @@
   <dl class="facts">
     <div><dt>Check-in</dt><dd data-fill="checkIn"></dd></div>
     <div><dt>Check-out</dt><dd data-fill="checkOut"></dd></div>
-    <div><dt>From</dt><dd><span data-fill="from"></span> per person</dd></div>
+    <div><dt>From</dt><dd data-fill="fromPrice"></dd></div>
   </dl>
 
   <section id="about">
@@ -76,7 +77,7 @@
   <section id="rates">
     <div class="wrap">
       <h2>Rates</h2>
-      <p class="lead">Prices are per night. Check-in is <span data-fill="checkIn"></span>, check-out is <span data-fill="checkOut"></span>.</p>
+      <p class="lead" data-fill="ratesLead"></p>
       <div id="rate-cards" class="cards"></div>
       <p class="policy" data-fill="policy"></p>
     </div>
@@ -120,7 +121,7 @@
             <h3 id="cal-title" aria-live="polite"></h3>
             <button type="button" id="cal-next" aria-label="Next month">›</button>
           </div>
-          <div class="cal-days" aria-hidden="true"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
+          <div id="cal-days" class="cal-days" aria-hidden="true"></div>
           <div id="cal-grid" class="cal-grid"></div>
           <p class="legend">
             <span><i class="key"></i>Available</span>
@@ -144,7 +145,7 @@
           <label>Email address <input type="email" name="email" required autocomplete="email" maxlength="100"></label>
           <label>Notes (optional) <textarea name="notes" rows="2" maxlength="500"></textarea></label>
           <button class="btn" type="submit">Request this booking</button>
-          <p class="small"><span data-fill="policy"></span> Your date is secured only after we receive your proof of payment. We use your details only to handle your booking. Please read the <a href="#rules">house rules</a> before you book.</p>
+          <p class="small"><span data-fill="policy"></span> Your date is secured only after we receive your proof of payment. We use your details only to handle your booking. <a href="#rules">Please read the house rules before you book.</a></p>
 
           <div id="sent" tabindex="-1" hidden>
             <h3>Check your email</h3>
@@ -198,6 +199,7 @@
 </div>
 
 <script src="config.js"></script>
+<script src="lang.js"></script>
 <script src="quote.js"></script>
 <script src="app.js"></script>
 </body>

@@ -148,4 +148,27 @@ const big = backend.handleRequest; props.count = "0";
 assert.deepEqual(big({ ...good, checkIn: "2027-05-05", pax: 60, exclusive: true, shownTotal: null }), { ok: true, custom: true, total: null, downPayment: null });
 assert.equal(sheetRows[1][13], "NEEDS A QUOTE BY HAND");
 
+// ---- translations (lang.js) ----
+
+const fs = require("node:fs");
+const { LANGUAGES, TEXT } = require("./lang.js");
+const others = Object.keys(LANGUAGES).filter(code => code !== "en");
+const filledIn = text => (text.match(/\{\w+\}/g) || []).sort().join(); // the {parts} the page fills in
+
+for (const [english, versions] of Object.entries(TEXT)) for (const code of others) {
+  assert.ok(versions[code], `${code} is missing for: ${english}`);
+  assert.equal(filledIn(versions[code]), filledIn(english), `${code} must keep the {parts} of: ${english}`);
+  for (const name of ["Lele's Guesthouse", "Lele's"]) if (english.includes(name)) assert.ok(versions[code].includes(name), `${code} must keep "${name}" in: ${english}`); // the name is never translated
+}
+
+// every text the page can show has its translations
+const needed = [...CONFIG.houseRules, CONFIG.houseRulesNote, CONFIG.checkIn, CONFIG.checkOut, "Call or text", "Email", quote({}, CONFIG.rates).error];
+const page = fs.readFileSync("index.html", "utf8").split("<body>")[1].replace(/<script[\s\S]*?<\/script>/g, "");
+const same = ["Lele's Guesthouse", "© Lele's Guesthouse", "WiFi", "‹", "›", "×"]; // these stay as they are in every language
+for (const [, text] of page.matchAll(/>([^<>]+)</g)) if (text.trim() && !same.includes(text.trim())) needed.push(text.trim());
+for (const [, text] of page.matchAll(/(?:alt|aria-label|placeholder|data-q)="([^"]+)"/g)) needed.push(text);
+for (const [, text] of fs.readFileSync("app.js", "utf8").matchAll(/\b[Tt]\("([^"]+)"/g)) needed.push(text);
+assert.ok(needed.length > 100);
+for (const text of needed) assert.ok(TEXT[text], `no translation in lang.js for: ${text}`);
+
 console.log("all checks passed");
