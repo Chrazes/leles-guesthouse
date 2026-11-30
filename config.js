@@ -11,6 +11,18 @@ const CONFIG = {
   checkIn: "2:00 PM",
   checkOut: "12:00 noon",
 
+  // Rooms, as [number of rooms, guests each room sleeps].
+  rooms: [[2, 15], [4, 10], [4, 5], [2, 2]],
+
+  houseRules: [
+    "No destruction of property.",
+    "No running around the pool.",
+    "No stealing.",
+    "No littering.",
+    "No swimming when too drunk.",
+  ],
+  houseRulesNote: "If a problem occurs, the guests responsible will be fined accordingly.",
+
   downPaymentPercent: 50, // share of the total a guest pays to secure a date; non-refundable
 
   // Web address of the Google booking script (Apps Script: Deploy > Web app). It emails quotations and keeps the owner's schedule.

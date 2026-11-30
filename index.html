@@ -53,7 +53,8 @@
         <p class="lead">Swim, cook, eat and sleep in one place. Lele's Guesthouse is set up for families, friends and teams.</p>
         <ul>
           <li>Swimming pool</li>
-          <li>Air-conditioned bunk rooms</li>
+          <li>Air-conditioned rooms</li>
+          <li>WiFi</li>
           <li>Kitchen and dining area</li>
           <li>Roof deck</li>
           <li>Lounge</li>
@@ -61,6 +62,14 @@
         </ul>
       </div>
       <img src="images/13.jpg" width="2000" height="1499" loading="lazy" alt="Open kitchen with a long wooden dining table">
+    </div>
+  </section>
+
+  <section id="rooms">
+    <div class="wrap">
+      <h2>Rooms</h2>
+      <p class="lead" data-fill="roomsSummary"></p>
+      <div id="room-cards" class="cards"></div>
     </div>
   </section>
 
@@ -77,14 +86,26 @@
     <div class="wrap">
       <h2>Photos</h2>
       <div class="gallery">
+        <a href="images/exterior.jpg"><img src="images/exterior.jpg" width="970" height="1080" loading="lazy" alt="Lele's Guesthouse from the street: a white building with a balcony and a gated entrance"></a>
+        <a href="images/roof-deck-day.jpg"><img src="images/roof-deck-day.jpg" width="1080" height="800" loading="lazy" alt="Roof deck with wooden dining tables and a view over the fields"></a>
+        <a href="images/veranda.jpg"><img src="images/veranda.jpg" width="1080" height="800" loading="lazy" alt="Covered veranda with a wicker sofa and armchairs"></a>
         <a href="images/11.jpg"><img src="images/11.jpg" width="2000" height="1499" loading="lazy" alt="Bunk room with three white bunk beds and a bay window"></a>
         <a href="images/2.jpg"><img src="images/2.jpg" width="1500" height="2000" loading="lazy" alt="Roof deck with wooden tables and chairs in the evening"></a>
         <a href="images/10.jpg"><img src="images/10.jpg" width="2000" height="1499" loading="lazy" alt="Bunk room with white bunk beds, a built-in closet and rugs"></a>
-        <a href="images/6.jpg"><img src="images/6.jpg" width="1500" height="2000" loading="lazy" alt="Lounge with two sofas and sliding glass doors to the balcony"></a>
+        <a href="images/lounge.jpg"><img src="images/lounge.jpg" width="1080" height="1080" loading="lazy" alt="Sofa under a window in the lounge"></a>
+        <a href="images/exterior-evening.jpg"><img src="images/exterior-evening.jpg" width="1080" height="940" loading="lazy" alt="Outside stairs and large windows of the guesthouse in evening light"></a>
         <a href="images/4.jpg"><img src="images/4.jpg" width="2000" height="1499" loading="lazy" alt="Room with wooden bunk beds and air conditioning"></a>
         <a href="images/8.jpg"><img src="images/8.jpg" width="1500" height="2000" loading="lazy" alt="Bunk room with two white bunk beds and a wall fan"></a>
         <a href="images/14.jpg"><img src="images/14.jpg" width="2000" height="1499" loading="lazy" alt="Bunk room with two white bunk beds"></a>
       </div>
+    </div>
+  </section>
+
+  <section id="rules">
+    <div class="wrap">
+      <h2>House rules</h2>
+      <ol id="rules-list" class="rules"></ol>
+      <p class="policy" data-fill="houseRulesNote"></p>
     </div>
   </section>
 
@@ -123,7 +144,7 @@
           <label>Email address <input type="email" name="email" required autocomplete="email" maxlength="100"></label>
           <label>Notes (optional) <textarea name="notes" rows="2" maxlength="500"></textarea></label>
           <button class="btn" type="submit">Request this booking</button>
-          <p class="small"><span data-fill="policy"></span> Your date is secured only after we receive your proof of payment. We use your details only to handle your booking.</p>
+          <p class="small"><span data-fill="policy"></span> Your date is secured only after we receive your proof of payment. We use your details only to handle your booking. Please read the <a href="#rules">house rules</a> before you book.</p>
 
           <div id="sent" tabindex="-1" hidden>
             <h3>Check your email</h3>

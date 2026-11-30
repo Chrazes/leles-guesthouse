@@ -19,7 +19,12 @@ $("rate-cards").innerHTML = [
   ["Exclusive use", R.exclusivePrice, `the whole guesthouse, up to ${R.exclusivePax} guests`],
 ].map(([name, price, note]) => `<article class="card"><h3>${name}</h3><p class="price">${peso(price)}</p><p>${note}</p></article>`).join("");
 
-const fill = { checkIn: CONFIG.checkIn, checkOut: CONFIG.checkOut, from: peso(R.perPerson), address: CONFIG.address, policy };
+const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
+const roomsSummary = `${CONFIG.rooms.reduce((n, [rooms]) => n + rooms, 0)} rooms sleep up to ${CONFIG.rooms.reduce((n, [rooms, guests]) => n + rooms * guests, 0)} guests.`;
+$("room-cards").innerHTML = CONFIG.rooms.map(([rooms, guests]) => `<article class="card"><h3>${plural(rooms, "room")}</h3><p class="price">${guests}</p><p>guests per room</p></article>`).join("");
+$("rules-list").innerHTML = CONFIG.houseRules.map(rule => `<li>${rule}</li>`).join("");
+
+const fill = { checkIn: CONFIG.checkIn, checkOut: CONFIG.checkOut, from: peso(R.perPerson), address: CONFIG.address, policy, roomsSummary, houseRulesNote: CONFIG.houseRulesNote };
 for (const el of document.querySelectorAll("[data-fill]")) el.textContent = fill[el.dataset.fill];
 
 const channels = [
@@ -166,7 +171,9 @@ const ANSWERS = [
   [/avail|vacan|bakante|date|schedule|kailan/, `Tell me the date, for example "March 15", and I will check it. You can also see the calendar on this page.`],
   [/book|reserv/, "Use the booking form on this page: pick your date and number of guests, see your price, then send us the request. Or tell me your date and number of guests here.\n" + policy],
   [/where|location|address|saan|map|direction/, CONFIG.address ? `We are at: ${CONFIG.address}` : "Please message us for directions:\n" + contactText],
-  [/pool|room|bed|kitchen|cook|amenit|air.?con|parking|facilit/, "We have a swimming pool, air-conditioned bunk rooms, a kitchen and dining area, a lounge and a roof deck. See the photos on this page."],
+  [/rule|allowed|bawal|fined|penalt|drunk|litter/, "House rules:\n" + CONFIG.houseRules.map(rule => "• " + rule).join("\n") + "\n" + CONFIG.houseRulesNote],
+  [/room|bed|sleep|capacity|kasya|accommodat|how many (people|guests|pax|persons)/, roomsSummary + "\n" + CONFIG.rooms.map(([rooms, guests]) => `• ${plural(rooms, "room")} for ${guests} guests each`).join("\n")],
+  [/pool|kitchen|cook|amenit|air.?con|parking|facilit|wi-?fi|internet/, "We have a swimming pool, air-conditioned rooms, WiFi, a kitchen and dining area, a lounge, a roof deck and parking. See the photos on this page."],
   [/contact|phone|number|call|email|facebook|messenger|talk|owner|human/, "You can reach us here:\n" + contactText],
   [/thank|salamat/, "You're welcome! Anything else?"],
   [/\b(hi|hello|hey|kumusta|kamusta)\b|good (morning|afternoon|evening)/, "Hello! Ask me about rates, available dates, check-in times or how to book."],
@@ -251,6 +258,7 @@ I can help you with:
 • Booking a date
 • Checking if a date is available
 • Rates and the price for your group
+• Rooms and house rules
 • Check-in and check-out times
 • Payment and the down payment
 • Our location and contact details`;
