@@ -11,6 +11,13 @@ const CONFIG = {
   checkIn: "2:00 PM",
   checkOut: "12:00 noon",
 
+  downPaymentPercent: 50, // share of the total a guest pays to secure a date; non-refundable
+
+  // Web address of the Google booking script (Apps Script: Deploy > Web app). It emails quotations and keeps the owner's schedule.
+  // While this is "", guests send their request by Messenger or email instead.
+  bookingEndpoint: "",
+
+  // Changing a price? Change RATES in backend/booking-script.js and in the Google script too (node test.js checks they match).
   rates: {
     perPerson: 500, // per person, per night, outside the peak months
     perPersonPeak: 700, // peak months, weekdays
@@ -25,6 +32,8 @@ const CONFIG = {
   },
 
   // Nights that are already booked, as "YYYY-MM-DD". Example: ["2026-12-24", "2026-12-25"]
-  // shortcut: a hand-edited list, move it to a Google Sheet when updating it by hand gets tiring.
+  // Once bookingEndpoint is set, nights marked Paid in the Google Sheet are added to this list automatically.
   booked: [],
 };
+
+if (typeof module !== "undefined") module.exports = CONFIG; // lets test.js read the settings

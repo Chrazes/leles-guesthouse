@@ -8,7 +8,8 @@ const addDays = (s, n) => { const d = toDate(s); d.setDate(d.getDate() + n); ret
 const stayNights = (checkIn, nights) => Array.from({ length: nights }, (_, i) => addDays(checkIn, i));
 const isPeak = (s, r) => r.peakMonths.includes(Number(s.slice(5, 7)));
 const isWeekend = (s, r) => r.weekendDays.includes(toDate(s).getDay());
-const firstBooked =(checkIn, nights, booked) => stayNights(checkIn, nights).find(d => booked.includes(d));
+const firstBooked = (checkIn, nights, booked) => stayNights(checkIn, nights).find(d => booked.includes(d));
+const downPayment = (total, percent) => Math.ceil(total * percent / 100);
 
 function nightPrice(date, pax, exclusive, r) {
   if (exclusive) return { date, amount: r.exclusivePrice, label: `Exclusive use, up to ${r.exclusivePax} guests` };
@@ -41,4 +42,4 @@ function findDate(text, today) {
   return toStr(toDate(s)) === s ? s : null; // rejects dates like Feb 30
 }
 
-if (typeof module !== "undefined") module.exports = { quote, addDays, firstBooked, findDate };
+if (typeof module !== "undefined") module.exports = { quote, addDays, firstBooked, findDate, downPayment };

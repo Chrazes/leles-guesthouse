@@ -52,4 +52,71 @@ assert.equal(findDate("feb 30", today), null);
 assert.equal(findDate("may i book for 25 pax", today), null);
 assert.equal(findDate("march 2027", today), null);
 
+// ---- the Google booking script (backend/booking-script.js) ----
+
+const CONFIG = require("./config.js");
+const backend = require("./backend/booking-script.js");
+
+// it must use the same settings and give the same prices as the website
+assert.deepEqual(backend.RATES, CONFIG.rates);
+assert.deepEqual([backend.GUESTHOUSE, backend.CHECK_IN, backend.CHECK_OUT, backend.DOWN_PAYMENT_PERCENT], [CONFIG.name, CONFIG.checkIn, CONFIG.checkOut, CONFIG.downPaymentPercent]);
+for (let day = 0; day < 370; day += 3) for (const pax of [1, 19, 20, 30, 31, 50, 51]) for (const exclusive of [false, true]) {
+  const stay = { checkIn: addDays("2027-01-01", day), nights: 2, pax, exclusive };
+  assert.deepEqual(backend.quote(stay, backend.RATES), quote(stay, CONFIG.rates));
+}
+
+// nothing in a request is trusted
+const good = { checkIn: "2027-03-13", nights: 1, pax: 10, exclusive: false, name: "Ma. Cristina Dela Cruz-Niño", mobile: "+63 917 000 0000", email: "Guest@Example.com", notes: "=IMPORTXML(1)", shownTotal: 10000 };
+const refused = change => backend.validate({ ...good, ...change }, today).error;
+assert.equal(backend.validate(good, today).booking.email, "guest@example.com");
+for (const change of [
+  { checkIn: "2026-11-29" }, { checkIn: "2027-02-30" }, { checkIn: "2029-01-01" }, { pax: 501 }, { pax: "10; DROP" }, { nights: 31 },
+  { name: "=HYPERLINK(1)" }, { name: "" }, { mobile: "call me" }, { email: "nope" }, { email: "a@b.com, victim@x.com" },
+]) assert.ok(refused(change), JSON.stringify(change));
+
+// the email carries the quotation, the down payment and the payment details, and never the guest's notes
+const { booking } = backend.validate(good, today);
+const mail = backend.emailFor(booking, quote(booking, CONFIG.rates), "GCash 0900 000 0000");
+for (const part of ["Ma. Cristina", "₱10,000", "₱5,000", "GCash 0900 000 0000", "non-refundable", "proof of payment"]) assert.ok(mail.body.includes(part), part);
+assert.ok(!mail.body.includes("IMPORTXML"));
+
+// a whole request, with stand-ins for the Google services the script calls
+const sheetRows = [backend.COLUMNS.slice()], sent = [], props = {};
+const fakeTab = {
+  getDataRange: () => ({ getValues: () => sheetRows }),
+  insertRowBefore: n => sheetRows.splice(n - 1, 0, []),
+  getRange: row => typeof row === "string"
+    ? { getValues: () => [["GCash 0900 000 0000"], ["owner@example.com"]] } // the Settings tab
+    : { setValues: v => { sheetRows[row - 1] = v[0]; } },
+};
+Object.assign(globalThis, {
+  SpreadsheetApp: { getActive: () => ({ getSheetByName: () => fakeTab, getSpreadsheetTimeZone: () => "Asia/Manila" }) },
+  Utilities: { formatDate: () => today },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperties: o => Object.assign(props, o) }) },
+  MailApp: { sendEmail: m => sent.push(m) },
+  ContentService: { createTextOutput: s => ({ setMimeType: () => s }), MimeType: {} },
+});
+
+assert.deepEqual(backend.handleRequest(good), { ok: true, custom: false, total: 10000, downPayment: 5000 });
+assert.deepEqual([sent[0].to, sent[0].bcc], ["guest@example.com", "owner@example.com"]);
+assert.equal(sheetRows[1][1], "Awaiting payment");
+for (const i of [2, 4, 7, 8, 9, 12]) assert.ok(String(sheetRows[1][i]).startsWith("'"), `column ${i}`); // guest text can never run as a formula
+assert.equal(sheetRows[1][13], "");
+backend.handleRequest({ ...good, shownTotal: 1 });
+assert.match(sheetRows[1][13], /differ/); // a price the website did not show is flagged for the owner
+
+assert.deepEqual(JSON.parse(backend.doGet()), { booked: [] }); // unpaid requests do not block the date
+Object.assign(sheetRows[1], { 1: "Paid", 2: "2027-03-13" }); // the owner marks it Paid (Sheets drops the apostrophe)
+assert.deepEqual(JSON.parse(backend.doGet()), { booked: ["2027-03-13"] });
+assert.match(backend.handleRequest(good).error, /just been booked/);
+assert.equal(sent.length, 2);
+
+props.count = "40"; // the daily limit is reached: no row, no email
+assert.deepEqual(backend.handleRequest({ ...good, checkIn: "2027-05-05" }), { ok: false });
+assert.equal(sent.length, 2);
+
+const big = backend.handleRequest; props.count = "0";
+assert.deepEqual(big({ ...good, checkIn: "2027-05-05", pax: 60, exclusive: true, shownTotal: null }), { ok: true, custom: true, total: null, downPayment: null });
+assert.equal(sheetRows[1][13], "NEEDS A QUOTE BY HAND");
+
 console.log("all checks passed");

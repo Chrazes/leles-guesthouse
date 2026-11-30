@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Security policy: only this site's own scripts, styles and photos (plus the Google font) may load. Booking requests may only go to the owner's Google script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lele's Guesthouse | Pool guesthouse for groups</title>
 <meta name="description" content="Lele's Guesthouse: swimming pool, air-conditioned bunk rooms, kitchen and roof deck for groups. Check available dates and get your price right away.">
@@ -67,6 +69,7 @@
       <h2>Rates</h2>
       <p class="lead">Prices are per night. Check-in is <span data-fill="checkIn"></span>, check-out is <span data-fill="checkOut"></span>.</p>
       <div id="rate-cards" class="cards"></div>
+      <p class="policy" data-fill="policy"></p>
     </div>
   </section>
 
@@ -114,12 +117,18 @@
           <label class="check"><input type="checkbox" name="exclusive"> Exclusive use of the whole guesthouse</label>
           <output id="quote" class="quote"></output>
           <div class="fields two">
-            <label>Your name <input name="guest" required autocomplete="name"></label>
-            <label>Mobile number <input type="tel" name="mobile" required autocomplete="tel"></label>
+            <label>Your name <input name="guest" required autocomplete="name" maxlength="60"></label>
+            <label>Mobile number <input type="tel" name="mobile" required autocomplete="tel" maxlength="20"></label>
           </div>
-          <label>Notes (optional) <textarea name="notes" rows="2"></textarea></label>
+          <label>Email address <input type="email" name="email" required autocomplete="email" maxlength="100"></label>
+          <label>Notes (optional) <textarea name="notes" rows="2" maxlength="500"></textarea></label>
           <button class="btn" type="submit">Request this booking</button>
-          <p class="small">Your date is held only after we confirm your request.</p>
+          <p class="small"><span data-fill="policy"></span> Your date is secured only after we receive your proof of payment. We use your details only to handle your booking.</p>
+
+          <div id="sent" tabindex="-1" hidden>
+            <h3>Check your email</h3>
+            <p id="sent-text"></p>
+          </div>
 
           <div id="request" tabindex="-1" hidden>
             <h3>Last step: send us your request</h3>

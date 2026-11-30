@@ -7,6 +7,7 @@ const peso = n => "₱" + n.toLocaleString("en-PH");
 const niceDate = s => toDate(s).toLocaleDateString("en-PH", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 const peakLabel = R.peakMonths.map(m => new Date(2000, m - 1).toLocaleString("en", { month: "long" })).join(" and ");
 const weekendLabel = R.weekendDays.map(d => new Date(2001, 0, 7 + d).toLocaleString("en", { weekday: "long" })).join(" and "); // 7 Jan 2001 was a Sunday
+const policy = `A ${CONFIG.downPaymentPercent}% down payment is required to secure your date. The down payment is non-refundable. Online payment only.`;
 
 // ---- rates and contact, filled from config.js ----
 
@@ -18,7 +19,7 @@ $("rate-cards").innerHTML = [
   ["Exclusive use", R.exclusivePrice, `the whole guesthouse, up to ${R.exclusivePax} guests`],
 ].map(([name, price, note]) => `<article class="card"><h3>${name}</h3><p class="price">${peso(price)}</p><p>${note}</p></article>`).join("");
 
-const fill = { checkIn: CONFIG.checkIn, checkOut: CONFIG.checkOut, from: peso(R.perPerson), address: CONFIG.address };
+const fill = { checkIn: CONFIG.checkIn, checkOut: CONFIG.checkOut, from: peso(R.perPerson), address: CONFIG.address, policy };
 for (const el of document.querySelectorAll("[data-fill]")) el.textContent = fill[el.dataset.fill];
 
 const channels = [
@@ -66,7 +67,7 @@ const readForm = () => ({ checkIn: form.checkin.value, nights: Number(form.night
 function update() {
   const b = readForm(), out = $("quote");
   renderCal();
-  $("request").hidden = true; // a request shown earlier no longer matches the form
+  $("request").hidden = $("sent").hidden = true; // a request shown earlier no longer matches the form
   const clash = b.checkIn && b.nights >= 1 && b.nights <= 60 && firstBooked(b.checkIn, b.nights, CONFIG.booked);
   const problem = b.checkIn && b.checkIn < today ? "That date has already passed."
     : clash ? `Sorry, ${niceDate(clash)} is already booked. Please pick other dates.` : "";
@@ -77,29 +78,70 @@ function update() {
   if (q.error) { out.textContent = q.error; return null; }
   if (q.custom) out.textContent = `For exclusive stays of more than ${R.exclusivePax} guests, send your request and we will quote you directly.`;
   else out.innerHTML = q.lines.map(l => `<div><span>${niceDate(l.date)} · ${l.label}</span><b>${peso(l.amount)}</b></div>`).join("")
-    + `<div class="total"><span>Total, ${b.nights} night${b.nights > 1 ? "s" : ""}</span><b>${peso(q.total)}</b></div>`;
+    + `<div class="total"><span>Total, ${b.nights} night${b.nights > 1 ? "s" : ""}</span><b>${peso(q.total)}</b></div>`
+    + `<div><span>${CONFIG.downPaymentPercent}% down payment to secure your date (non-refundable)</span><b>${peso(downPayment(q.total, CONFIG.downPaymentPercent))}</b></div>`;
   return q;
 }
 form.addEventListener("input", update);
 update();
 
+// Nights the owner marked as Paid in the Google Sheet join the booked list from config.js.
+function loadBooked() {
+  if (CONFIG.bookingEndpoint) fetch(CONFIG.bookingEndpoint).then(r => r.json()).then(d => {
+    CONFIG.booked = [...new Set([...CONFIG.booked, ...d.booked.map(String)])];
+    renderCal();
+  }).catch(() => {}); // the calendar then shows the dates from config.js only; the script still refuses a booked night
+}
+loadBooked();
+
 const setLink = (id, href) => { $(id).hidden = !href; if (href) $(id).href = href; };
 
-form.addEventListener("submit", e => {
+form.addEventListener("submit", async e => {
   e.preventDefault();
   const q = update();
   if (!q) return;
-  const b = readForm(), notes = form.notes.value.trim();
+  const b = readForm();
+  const guest = { name: form.guest.value.trim(), mobile: form.mobile.value.trim(), email: form.email.value.trim(), notes: form.notes.value.trim() };
+  if (CONFIG.bookingEndpoint) {
+    const button = form.querySelector("[type=submit]"), label = button.textContent;
+    button.disabled = true;
+    button.textContent = "Sending…";
+    try {
+      // No JSON content type on purpose: it would make the browser ask Google's server for permission first, and that request is refused.
+      const res = await fetch(CONFIG.bookingEndpoint, { method: "POST", body: JSON.stringify({ ...b, ...guest, shownTotal: q.total ?? null }), signal: AbortSignal.timeout(25000) });
+      const r = await res.json();
+      if (r.ok) return showSent(guest.email, r);
+      if (r.error) { $("quote").textContent = r.error; loadBooked(); return; }
+    } catch { /* the script could not be reached: the guest sends the request by hand instead */ }
+    finally { button.disabled = false; button.textContent = label; }
+  }
+  showRequest(b, q, guest);
+});
+
+// The Google script has emailed the quotation and the payment details.
+function showSent(email, r) {
+  $("sent-text").textContent = r.custom
+    ? `We received your request and will email your quotation and the payment details to ${email} shortly.`
+    : `We emailed your quotation and the payment details to ${email}. To secure your date, pay the ${peso(Number(r.downPayment))} down payment and reply to that email with your proof of payment. Check your spam folder if you cannot find it.`;
+  $("sent").hidden = false;
+  $("sent").focus();
+}
+
+// Without the Google script (not set up, or not reachable) the guest sends the request by Messenger or email.
+function showRequest(b, q, guest) {
   const text = [
     `Hi ${CONFIG.name}! I would like to book:`,
-    `Name: ${form.guest.value.trim()}`,
-    `Mobile: ${form.mobile.value.trim()}`,
+    `Name: ${guest.name}`,
+    `Mobile: ${guest.mobile}`,
+    `Email: ${guest.email}`,
     `Check-in: ${niceDate(b.checkIn)}, ${CONFIG.checkIn}`,
     `Check-out: ${niceDate(addDays(b.checkIn, b.nights))}, ${CONFIG.checkOut}`,
     `Guests: ${b.pax}`,
     `Exclusive use: ${b.exclusive ? "Yes" : "No"}`,
     `Quoted total: ${q.custom ? "please quote me" : peso(q.total)}`,
-    notes && `Notes: ${notes}`,
+    !q.custom && `Down payment (${CONFIG.downPaymentPercent}%, non-refundable): ${peso(downPayment(q.total, CONFIG.downPaymentPercent))}`,
+    guest.notes && `Notes: ${guest.notes}`,
+    "Please send me the payment details.",
   ].filter(Boolean).join("\n");
   $("request-text").textContent = text;
   const enc = encodeURIComponent(text);
@@ -108,7 +150,7 @@ form.addEventListener("submit", e => {
   $("copied").hidden = true;
   $("request").hidden = false;
   $("request").focus();
-});
+}
 
 const copyRequest = () => navigator.clipboard?.writeText($("request-text").textContent).then(() => { $("copied").hidden = false; }, () => {});
 $("send-copy").onclick = copyRequest;
@@ -117,12 +159,12 @@ $("send-messenger").addEventListener("click", copyRequest); // Messenger does no
 // ---- chat bot: fixed answers plus date and price lookups, no AI ----
 
 const ANSWERS = [
-  [/pay|deposit|gcash|down ?payment/, "For payment and deposit details, please message us:\n" + contactText],
+  [/pay|deposit|gcash|down ?payment|refund|cancel|bank/, policy + (CONFIG.bookingEndpoint ? "\nSend a booking request on this page and we will email you the payment details." : "\nFor the payment details, please message us:\n" + contactText)],
   [/check.?in|check.?out|what time|oras|early|late/, `Check-in is ${CONFIG.checkIn} and check-out is ${CONFIG.checkOut}.`],
   [/exclusive|private|whole/, `Exclusive use of the whole guesthouse is ${peso(R.exclusivePrice)} per night for up to ${R.exclusivePax} guests.`],
   [/rate|price|how much|magkano|cost|bayad|hm\b/, `Per night: ${peso(R.perPerson)} per person. In ${peakLabel} (peak season): ${peso(R.perPersonPeak)} on weekdays, ${peso(R.perPersonPeakWeekend)} on weekends (${weekendLabel}). Groups of ${R.groupMin}–${R.groupMax}: ${peso(R.groupPrice)} flat. Exclusive use: ${peso(R.exclusivePrice)} for up to ${R.exclusivePax} guests.\nTell me your date and number of guests for an exact price.`],
   [/avail|vacan|bakante|date|schedule|kailan/, `Tell me the date, for example "March 15", and I will check it. You can also see the calendar on this page.`],
-  [/book|reserv/, "Use the booking form on this page: pick your date and number of guests, see your price, then send us the request. Or tell me your date and number of guests here."],
+  [/book|reserv/, "Use the booking form on this page: pick your date and number of guests, see your price, then send us the request. Or tell me your date and number of guests here.\n" + policy],
   [/where|location|address|saan|map|direction/, CONFIG.address ? `We are at: ${CONFIG.address}` : "Please message us for directions:\n" + contactText],
   [/pool|room|bed|kitchen|cook|amenit|air.?con|parking|facilit/, "We have a swimming pool, air-conditioned bunk rooms, a kitchen and dining area, a lounge and a roof deck. See the photos on this page."],
   [/contact|phone|number|call|email|facebook|messenger|talk|owner|human/, "You can reach us here:\n" + contactText],
@@ -142,7 +184,7 @@ function priceText(pax, date) {
   const who = `${pax} guest${pax > 1 ? "s" : ""}${ctx.exclusive ? ", exclusive use" : ""}`;
   const regular = price(date || sampleDate(false, false)), weekday = price(sampleDate(true, false)), weekend = price(sampleDate(true, true));
   if (regular == null) return `For exclusive stays of more than ${R.exclusivePax} guests we quote directly. Please message us:\n${contactText}`;
-  if (date) return `${who}: ${peso(regular)} for one night.\nTo book it, use the booking form on this page.`;
+  if (date) return `${who}: ${peso(regular)} for one night.`;
   return (regular === weekday && regular === weekend ? `${who}: ${peso(regular)} per night.`
     : `${who}: ${peso(regular)} per night. In ${peakLabel} (peak season): ${peso(weekday)} on weekdays, ${peso(weekend)} on weekends.`)
     + "\nTell me your date and I will check if it is free.";
@@ -150,6 +192,7 @@ function priceText(pax, date) {
 
 function reply(text) {
   const t = text.toLowerCase();
+  ctx.offer = false; // set when the answer is about a free date and a number of guests, so ask() adds a booking link
   const date = findDate(t, today);
   const pax = Number((t.match(/(\d+)\s*(?:pax|people|persons?|guests?|adults?|heads?|katao|tao)|^\s*(\d+)\s*$/) || []).slice(1).find(Boolean)) || 0;
   if (date) ctx.date = date;
@@ -161,6 +204,7 @@ function reply(text) {
     if (ctx.date && CONFIG.booked.includes(ctx.date)) { const d = ctx.date; delete ctx.date; return `Sorry, ${niceDate(d)} is already booked. Tell me another date, or see the calendar on this page.`; }
     const free = ctx.date ? `${niceDate(ctx.date)} is available. ` : "";
     if (!ctx.pax) return free + "How many guests are coming?";
+    ctx.offer = !!ctx.date;
     return free + priceText(ctx.pax, ctx.date);
   }
   for (const [pattern, answer] of ANSWERS) if (pattern.test(t)) return answer;
@@ -174,11 +218,32 @@ function say(text, who) {
   p.textContent = text;
   log.append(p);
   log.scrollTop = log.scrollHeight;
+  return p;
+}
+// The link under a price answer: fills the booking form with the date and guests from the chat, then goes to it.
+function bookLink({ date, pax, exclusive }) {
+  const a = document.createElement("a");
+  a.href = "#book-form";
+  a.className = "btn";
+  a.textContent = "Book this date";
+  a.onclick = () => {
+    form.checkin.value = date;
+    form.pax.value = pax;
+    form.exclusive.checked = !!exclusive;
+    view.setFullYear(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, 1); // show that month in the calendar
+    update();
+    toggleChat(false);
+  };
+  return a;
 }
 function ask(text) {
   if (!text.trim()) return;
   say(text, "me");
-  say(reply(text), "bot");
+  const p = say(reply(text), "bot");
+  if (ctx.offer) {
+    p.append(bookLink(ctx));
+    log.scrollTop = log.scrollHeight;
+  }
 }
 function toggleChat(open) {
   $("chat").hidden = !open;
