@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lele's Guesthouse | Pool guesthouse for groups</title>
+<meta name="description" content="Lele's Guesthouse: swimming pool, air-conditioned bunk rooms, kitchen and roof deck for groups. Check available dates and get your price right away.">
+<meta property="og:title" content="Lele's Guesthouse">
+<meta property="og:image" content="https://chrazes.github.io/leles-guesthouse/images/5.jpg">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pacifico&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="logo" href="#top">Lele's Guesthouse</a>
+  <nav aria-label="Main">
+    <a href="#about">The place</a>
+    <a href="#rates">Rates</a>
+    <a href="#gallery">Photos</a>
+    <a href="#contact">Contact</a>
+    <a class="btn" href="#book">Book now</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero" id="top">
+    <img src="images/5.jpg" width="2000" height="1499" fetchpriority="high" alt="Swimming pool with a shaded lounge area and palm plants at Lele's Guesthouse">
+    <div class="hero-text">
+      <h1>Lele's Guesthouse</h1>
+      <p>A pool, a roof deck and room for the whole group.</p>
+      <a class="btn white" href="#book">Check availability</a>
+      <a class="btn light" href="#rates">See rates</a>
+    </div>
+  </section>
+
+  <dl class="facts">
+    <div><dt>Check-in</dt><dd data-fill="checkIn"></dd></div>
+    <div><dt>Check-out</dt><dd data-fill="checkOut"></dd></div>
+    <div><dt>From</dt><dd><span data-fill="from"></span> per person</dd></div>
+  </dl>
+
+  <section id="about">
+    <div class="wrap about">
+      <div>
+        <h2>Stay together</h2>
+        <p class="lead">Swim, cook, eat and sleep in one place. Lele's Guesthouse is set up for families, friends and teams.</p>
+        <ul>
+          <li>Swimming pool</li>
+          <li>Air-conditioned bunk rooms</li>
+          <li>Kitchen and dining area</li>
+          <li>Roof deck</li>
+          <li>Lounge</li>
+          <li>Parking</li>
+        </ul>
+      </div>
+      <img src="images/13.jpg" width="2000" height="1499" loading="lazy" alt="Open kitchen with a long wooden dining table">
+    </div>
+  </section>
+
+  <section id="rates">
+    <div class="wrap">
+      <h2>Rates</h2>
+      <p class="lead">Prices are per night. Check-in is <span data-fill="checkIn"></span>, check-out is <span data-fill="checkOut"></span>.</p>
+      <div id="rate-cards" class="cards"></div>
+    </div>
+  </section>
+
+  <section id="gallery">
+    <div class="wrap">
+      <h2>Photos</h2>
+      <div class="gallery">
+        <a href="images/11.jpg"><img src="images/11.jpg" width="2000" height="1499" loading="lazy" alt="Bunk room with three white bunk beds and a bay window"></a>
+        <a href="images/2.jpg"><img src="images/2.jpg" width="1500" height="2000" loading="lazy" alt="Roof deck with wooden tables and chairs in the evening"></a>
+        <a href="images/10.jpg"><img src="images/10.jpg" width="2000" height="1499" loading="lazy" alt="Bunk room with white bunk beds, a built-in closet and rugs"></a>
+        <a href="images/6.jpg"><img src="images/6.jpg" width="1500" height="2000" loading="lazy" alt="Lounge with two sofas and sliding glass doors to the balcony"></a>
+        <a href="images/4.jpg"><img src="images/4.jpg" width="2000" height="1499" loading="lazy" alt="Room with wooden bunk beds and air conditioning"></a>
+        <a href="images/8.jpg"><img src="images/8.jpg" width="1500" height="2000" loading="lazy" alt="Bunk room with two white bunk beds and a wall fan"></a>
+        <a href="images/14.jpg"><img src="images/14.jpg" width="2000" height="1499" loading="lazy" alt="Bunk room with two white bunk beds"></a>
+      </div>
+    </div>
+  </section>
+
+  <section id="book">
+    <div class="wrap">
+      <h2>Availability and booking</h2>
+      <p class="lead">Pick a free date, enter your group size and see your price right away.</p>
+      <div class="book-grid">
+        <div class="panel">
+          <div class="cal-head">
+            <button type="button" id="cal-prev" aria-label="Previous month">‹</button>
+            <h3 id="cal-title" aria-live="polite"></h3>
+            <button type="button" id="cal-next" aria-label="Next month">›</button>
+          </div>
+          <div class="cal-days" aria-hidden="true"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
+          <div id="cal-grid" class="cal-grid"></div>
+          <p class="legend">
+            <span><i class="key"></i>Available</span>
+            <span><i class="key booked"></i>Booked</span>
+            <span><i class="key peak"></i>Peak season</span>
+          </p>
+        </div>
+
+        <form id="book-form" class="panel">
+          <div class="fields">
+            <label>Check-in date <input type="date" name="checkin" required></label>
+            <label>Nights <input type="number" name="nights" min="1" max="30" value="1" required></label>
+            <label>Guests <input type="number" name="pax" min="1" max="500" required></label>
+          </div>
+          <label class="check"><input type="checkbox" name="exclusive"> Exclusive use of the whole guesthouse</label>
+          <output id="quote" class="quote"></output>
+          <div class="fields two">
+            <label>Your name <input name="guest" required autocomplete="name"></label>
+            <label>Mobile number <input type="tel" name="mobile" required autocomplete="tel"></label>
+          </div>
+          <label>Notes (optional) <textarea name="notes" rows="2"></textarea></label>
+          <button class="btn" type="submit">Request this booking</button>
+          <p class="small">Your date is held only after we confirm your request.</p>
+
+          <div id="request" tabindex="-1" hidden>
+            <h3>Last step: send us your request</h3>
+            <pre id="request-text"></pre>
+            <div class="send">
+              <a class="btn" id="send-messenger" target="_blank" rel="noopener">Send on Messenger</a>
+              <a class="btn outline" id="send-email">Send by email</a>
+              <button class="btn outline" id="send-copy" type="button">Copy</button>
+            </div>
+            <p id="copied" class="small" role="status" hidden>Copied. Paste it into your message if it is not filled in for you.</p>
+          </div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section id="contact">
+    <div class="wrap">
+      <h2>Contact us</h2>
+      <p class="lead" data-fill="address"></p>
+      <ul id="contact-list" class="contact-list"></ul>
+    </div>
+  </section>
+</main>
+
+<footer>© Lele's Guesthouse</footer>
+
+<button id="chat-toggle" class="btn" type="button" aria-expanded="false" aria-controls="chat">Chat</button>
+<div id="chat" role="dialog" aria-label="Chat with our auto-reply bot" hidden>
+  <div class="chat-head">Lele's auto-reply <button type="button" id="chat-close" aria-label="Close chat">×</button></div>
+  <div id="chat-log" role="log" aria-live="polite"></div>
+  <div id="chat-chips">
+    <button type="button" data-q="What are your rates?">Rates</button>
+    <button type="button" data-q="What time is check-in?">Check-in time</button>
+    <button type="button" data-q="How do I book?">How to book</button>
+    <button type="button" data-q="How can I contact you?">Contact</button>
+  </div>
+  <form id="chat-form">
+    <input id="chat-input" aria-label="Your question" placeholder="e.g. 25 pax on March 15" autocomplete="off">
+    <button class="btn" type="submit">Send</button>
+  </form>
+</div>
+
+<script src="config.js"></script>
+<script src="quote.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
