@@ -8,6 +8,7 @@
 const GUESTHOUSE = "Lele's Guesthouse";
 const CHECK_IN = "2:00 PM", CHECK_OUT = "12:00 noon";
 const DOWN_PAYMENT_PERCENT = 50;
+const MAX_GUESTS = 90;
 const RATES = {
   perPerson: 500, perPersonPeak: 700, perPersonPeakWeekend: 1000, peakMonths: [3, 4], weekendDays: [6, 0],
   groupMin: 20, groupMax: 30, groupPrice: 16000, exclusivePrice: 25000, exclusivePax: 50,
@@ -63,8 +64,9 @@ function validate(d, today) {
     checkIn: text(d.checkIn, 10), nights: Number(d.nights), pax: Number(d.pax), exclusive: d.exclusive === true,
     name: text(d.name, 60), mobile: text(d.mobile, 20), email: text(d.email, 100).toLowerCase(), notes: text(d.notes, 500),
   };
-  if (quote(b, RATES).error || toStr(toDate(b.checkIn)) !== b.checkIn || b.nights > 30 || b.pax > 500)
+  if (quote(b, RATES).error || toStr(toDate(b.checkIn)) !== b.checkIn || b.nights > 30)
     return { error: "Please check your date, number of nights and number of guests." };
+  if (b.pax > MAX_GUESTS) return { error: `We can host up to ${MAX_GUESTS} guests at a time.` };
   if (b.checkIn < today) return { error: "That date has already passed." };
   if (b.checkIn > addDays(today, 550)) return { error: "We take bookings up to 18 months ahead." };
   if (!/^\p{L}[\p{L} .,'-]*$/u.test(b.name)) return { error: "Please enter your name using letters only." };
@@ -215,4 +217,4 @@ function setup() {
   if (blank && blank.getLastRow() === 0) ss.deleteSheet(blank);
 }
 
-if (typeof module !== "undefined") module.exports = { GUESTHOUSE, CHECK_IN, CHECK_OUT, DOWN_PAYMENT_PERCENT, RATES, COLUMNS, quote, validate, emailFor, handleRequest, doGet };
+if (typeof module !== "undefined") module.exports = { GUESTHOUSE, CHECK_IN, CHECK_OUT, DOWN_PAYMENT_PERCENT, MAX_GUESTS, RATES, COLUMNS, quote, validate, emailFor, handleRequest, doGet };

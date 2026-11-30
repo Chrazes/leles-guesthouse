@@ -59,7 +59,7 @@ const backend = require("./backend/booking-script.js");
 
 // it must use the same settings and give the same prices as the website
 assert.deepEqual(backend.RATES, CONFIG.rates);
-assert.deepEqual([backend.GUESTHOUSE, backend.CHECK_IN, backend.CHECK_OUT, backend.DOWN_PAYMENT_PERCENT], [CONFIG.name, CONFIG.checkIn, CONFIG.checkOut, CONFIG.downPaymentPercent]);
+assert.deepEqual([backend.GUESTHOUSE, backend.CHECK_IN, backend.CHECK_OUT, backend.DOWN_PAYMENT_PERCENT, backend.MAX_GUESTS], [CONFIG.name, CONFIG.checkIn, CONFIG.checkOut, CONFIG.downPaymentPercent, CONFIG.maxGuests]);
 for (let day = 0; day < 370; day += 3) for (const pax of [1, 19, 20, 30, 31, 50, 51]) for (const exclusive of [false, true]) {
   const stay = { checkIn: addDays("2027-01-01", day), nights: 2, pax, exclusive };
   assert.deepEqual(backend.quote(stay, backend.RATES), quote(stay, CONFIG.rates));
@@ -69,6 +69,8 @@ for (let day = 0; day < 370; day += 3) for (const pax of [1, 19, 20, 30, 31, 50,
 const good = { checkIn: "2027-03-13", nights: 1, pax: 10, exclusive: false, name: "Ma. Cristina Dela Cruz-Niño", mobile: "+63 917 000 0000", email: "Guest@Example.com", notes: "=IMPORTXML(1)", shownTotal: 10000 };
 const refused = change => backend.validate({ ...good, ...change }, today).error;
 assert.equal(backend.validate(good, today).booking.email, "guest@example.com");
+assert.ok(backend.validate({ ...good, pax: 90 }, today).booking); // the most guests hosted at one time
+assert.match(refused({ pax: 91 }), /up to 90 guests/);
 for (const change of [
   { checkIn: "2026-11-29" }, { checkIn: "2027-02-30" }, { checkIn: "2029-01-01" }, { pax: 501 }, { pax: "10; DROP" }, { nights: 31 },
   { name: "=HYPERLINK(1)" }, { name: "" }, { mobile: "call me" }, { email: "nope" }, { email: "a@b.com, victim@x.com" },

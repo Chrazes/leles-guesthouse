@@ -20,7 +20,8 @@ $("rate-cards").innerHTML = [
 ].map(([name, price, note]) => `<article class="card"><h3>${name}</h3><p class="price">${peso(price)}</p><p>${note}</p></article>`).join("");
 
 const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
-const roomsSummary = `${CONFIG.rooms.reduce((n, [rooms]) => n + rooms, 0)} rooms sleep up to ${CONFIG.rooms.reduce((n, [rooms, guests]) => n + rooms * guests, 0)} guests.`;
+const tooMany = `We can host up to ${CONFIG.maxGuests} guests at a time.`;
+const roomsSummary = `${CONFIG.rooms.reduce((n, [rooms]) => n + rooms, 0)} rooms for up to ${CONFIG.maxGuests} guests.`;
 $("room-cards").innerHTML = CONFIG.rooms.map(([rooms, guests]) => `<article class="card"><h3>${plural(rooms, "room")}</h3><p class="price">${guests}</p><p>guests per room</p></article>`).join("");
 $("rules-list").innerHTML = CONFIG.houseRules.map(rule => `<li>${rule}</li>`).join("");
 
@@ -66,6 +67,7 @@ $("cal-grid").onclick = e => {
 // ---- booking form with live quote ----
 
 form.checkin.min = today;
+form.pax.max = CONFIG.maxGuests;
 const readForm = () => ({ checkIn: form.checkin.value, nights: Number(form.nights.value), pax: Number(form.pax.value), exclusive: form.exclusive.checked });
 
 // Shows the price (or the problem) and returns the quote when the stay can be requested.
@@ -78,6 +80,7 @@ function update() {
     : clash ? `Sorry, ${niceDate(clash)} is already booked. Please pick other dates.` : "";
   form.checkin.setCustomValidity(problem);
   if (problem) { out.textContent = problem; return null; }
+  if (b.pax > CONFIG.maxGuests) { out.textContent = tooMany; return null; }
   if (!b.checkIn || !form.pax.value) { out.textContent = "Pick a date and enter your number of guests to see your price."; return null; }
   const q = quote(b, R);
   if (q.error) { out.textContent = q.error; return null; }
@@ -207,6 +210,7 @@ function reply(text) {
   if (/not exclusive|shared|per (person|head)/.test(t)) ctx.exclusive = false;
   else if (/exclusive|whole (place|house)/.test(t)) ctx.exclusive = true;
   if (date || pax) {
+    if (ctx.pax > CONFIG.maxGuests) { delete ctx.pax; return tooMany; }
     if (ctx.date && ctx.date < today) { delete ctx.date; return "That date has already passed. Which date would you like?"; }
     if (ctx.date && CONFIG.booked.includes(ctx.date)) { const d = ctx.date; delete ctx.date; return `Sorry, ${niceDate(d)} is already booked. Tell me another date, or see the calendar on this page.`; }
     const free = ctx.date ? `${niceDate(ctx.date)} is available. ` : "";

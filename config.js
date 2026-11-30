@@ -13,6 +13,7 @@ const CONFIG = {
 
   // Rooms, as [number of rooms, guests each room sleeps].
   rooms: [[2, 15], [4, 10], [4, 5], [2, 2]],
+  maxGuests: 90, // the most guests hosted at one time; MAX_GUESTS in backend/booking-script.js must match
 
   houseRules: [
     "No destruction of property.",
