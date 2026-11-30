@@ -169,16 +169,23 @@ $("send-messenger").addEventListener("click", copyRequest); // Messenger does no
 // ---- chat bot: fixed answers plus date and price lookups, no AI ----
 // It understands English, Tagalog, Taglish and Filipino chat shorthand ("hm po", "mgkno", "san loc", "g"),
 // and answers in Taglish when the guest writes in Tagalog. It does not learn by itself: new words are added below.
+// Every other language goes through a free online translator (translate() further down): the message is turned into English
+// for the rules here, and the answer is turned back into the guest's language.
 
-const ctx = {}; // date, nights, guests, exclusive use and language (fil) mentioned so far in the chat
+const ctx = {}; // date, nights, guests, exclusive use and language (fil = Taglish, lang = any other language) so far in the chat
 const L = (en, fil) => ctx.fil ? fil : en;
-const FILIPINO = /\b(po|ba|ang|ng|sa|na|pa|hm|mgkno|mga|kung|para|buong|bahay|tao|araw|kami|kayo|nyo|niyo|ninyo|namin|magkano|ilan|ilang|pwede|pede|saan|kailan|kelan|meron|mayroon|wala|opo|oo|hindi|salamat|gabi|katao|kasya|bakante|lang|naman|yung|ano|anong|paano|pano|bukas|ngayon|magandang|kumusta|musta|sige|sabado|linggo|kwarto|presyo|bayad|bawal|oras)\b/;
+const FILIPINO = /\b(po|ba|ang|ng|sa|na|pa|hm|mgkno|mga|kung|para|buong|bahay|tao|araw|kami|kayo|nyo|niyo|ninyo|namin|magkano|ilan|ilang|pwede|pede|saan|kailan|kelan|meron|mayroon|wala|opo|oo|hindi|salamat|gabi|katao|kasya|bakante|lang|naman|yung|ano|anong|paano|pano|bukas|ngayon|magandang|kumusta|musta|sige|sabado|linggo|kwarto|presyo|bayad|bawal|oras|ko|din|rin|dyan|diyan|dito|nga|pag|yan|daw)\b/;
+const SHARED = /\b(para|sa|na|pa|lang|ano|sabado|do|is|we)\b/g; // Filipino and English words that Spanish, Portuguese, Dutch, Polish and others use too
 const ENGLISH = /\b(the|is|are|how|what|when|where|do|does|can|could|we|you|your|please|there|have|has|much|many|thanks|thank)\b/;
+const HOME = /^(en|tl|fil)\b/i; // the languages the bot answers by itself
+const OTHER_SCRIPT = /[^\P{L}\p{Script=Latin}]/u; // a letter outside the Latin alphabet: Korean, Japanese, Chinese, Arabic, Russian…
+const NUMBER_WORDS = "zero one two three four five six seven eight nine ten eleven twelve".split(" "); // position = the number
+const NUMBER = new RegExp(`\\b(${NUMBER_WORDS.join("|")})\\b`, "g");
 const GREETING = /\b(?:good|gud|magandang|gandang)\s*(?:morning|am|afternoon|noon|pm|evening|eve|night|day|umaga|tanghali|hapon|gabi|araw)\b/g; // "magandang gabi" is a greeting, not a question about nights
 const BOOK = /book|reserv|\bres\b|walk.?in|kukunin|kunin/;
-const YES = /^\W*(g|go|game|sige|cge|ge|ok|okay|oks|okie|k|yes|yep|yup|oo|opo|push|tara|noted)\b/; // "g" is chat shorthand for "game": let's go
+const YES = /^\W*(g|go|game|sige|cge|ge|ok|okay|oks|okie|k|yes|yep|yup|sure|alright|all right|oo|opo|push|tara|noted)\b/; // "g" is chat shorthand for "game": let's go
 // "25 pax", "25 po kami", "kami ay 25", or just "25"
-const PAX = new RegExp(`(\\d+)\\s*(?:po\\s+)?(?:${GUEST_WORDS}|kami(?:ng)?|kmi|ppl|pips|peeps|bisita)\\b|(?:kami ay|we are|we're|group of|good for)\\s*(\\d+)|^\\s*(\\d+)\\s*(?:po)?\\s*$`);
+const PAX = new RegExp(`(\\d+)\\s*(?:po\\s+)?(?:${GUEST_WORDS}|of us|kami(?:ng)?|kmi|ppl|pips|peeps|bisita)\\b|(?:kami ay|we are|we're|group of|good for)\\s*(\\d+)|^\\s*(\\d+)\\s*(?:po)?\\s*$`);
 
 const policyFil = `Kailangan po ng ${CONFIG.downPaymentPercent}% down payment para ma-secure ang date ninyo. Non-refundable po ang down payment. Online payment lang po.`;
 const tooManyFil = `Hanggang ${CONFIG.maxGuests} guests po ang kasya sa amin.`;
@@ -249,11 +256,9 @@ function goBook() {
   return L("Great! Tap the button below to open the booking form with your details filled in.", "Sige po! Pindutin ang button sa ibaba para buksan ang booking form na may laman na ang details ninyo.");
 }
 
+// The answer to a message in English or Filipino, or "" when the bot does not understand it. answer() below picks the language first.
 function reply(text) {
-  let t = text.toLowerCase();
-  if (FILIPINO.test(t)) ctx.fil = true; // answer in the language of the guest's last clear message
-  else if (ENGLISH.test(t)) ctx.fil = false;
-  t = t.replace(GREETING, "hello");
+  const t = text.toLowerCase().replace(GREETING, "hello").replace(NUMBER, word => NUMBER_WORDS.indexOf(word)); // "ten people" = "10 people"
   ctx.offer = false; // set when the answer is about a free date and a number of guests, so ask() adds a booking link
   const stay = findStay(t, today); // "March 15", "sa Sabado", or a stay like "January 1-2"
   const pax = Number((t.match(PAX) || []).slice(1).find(Boolean)) || 0;
@@ -279,14 +284,16 @@ function reply(text) {
   if (ctx.date && ctx.pax && BOOK.test(t)) return goBook();
   for (const [pattern, en, fil] of ANSWERS) if (pattern.test(t)) return L(en, fil);
   if (YES.test(t)) return ctx.date && ctx.pax ? goBook() : L("Okay! Tell me your date and number of guests and I will give you the price.", "Sige po! Sabihin po ninyo ang date at kung ilan kayo, at ibibigay ko ang presyo.");
-  return L("Sorry, I do not know that one yet. I can help with rates, rooms, available dates, check-in and booking. For anything else, please contact us:\n",
-    "Pasensya na po, hindi ko pa alam ang sagot diyan. Pwede po akong tumulong sa rates, rooms, available dates, check-in at booking. Para sa ibang tanong, i-message po kami:\n") + contactText;
+  return "";
 }
+const sorry = () => L("Sorry, I do not know that one yet. I can help with rates, rooms, available dates, check-in and booking. For anything else, please contact us:\n",
+  "Pasensya na po, hindi ko pa alam ang sagot diyan. Pwede po akong tumulong sa rates, rooms, available dates, check-in at booking. Para sa ibang tanong, i-message po kami:\n") + contactText;
 
 const log = $("chat-log");
 function say(text, who) {
   const p = document.createElement("p");
   p.className = who;
+  p.dir = "auto"; // Arabic and Hebrew read from right to left
   p.textContent = text;
   log.append(p);
   log.scrollTop = p.offsetTop - log.offsetTop; // start of the new message, so a long one (like the welcome) is not cut off at the top
@@ -309,15 +316,57 @@ function bookLink({ date, pax, exclusive, nights = 1 }) {
   };
   return a;
 }
+
+// MyMemory, a free online translator. Returns { text, lang }: the translation and the language the message was in, or null when it cannot help.
+// shortcut: free use is about 5,000 characters a day per visitor and the wording is a machine's; for more or better, put a paid translator or AI behind the booking script.
+async function translate(text, from, to) {
+  try {
+    const res = await fetch("https://api.mymemory.translated.net/get", { method: "POST", body: new URLSearchParams({ q: text, langpair: `${from}|${to}` }), signal: AbortSignal.timeout(8000) });
+    const { responseStatus, responseData: d } = await res.json();
+    if (/DISTINCT LANGUAGES/.test(d.translatedText)) return { text, lang: to }; // its way of saying the message already is in English
+    if (Number(responseStatus) === 200 && d.translatedText && !/^MYMEMORY WARNING/.test(d.translatedText)) return { text: d.translatedText, lang: d.detectedLanguage || to };
+  } catch {} // offline, too slow or over the day's limit: the bot carries on in English
+  return null;
+}
+// An answer, translated line by line (the translator only takes short texts). Contact details, and lines it cannot translate, stay as they are.
+const translateAnswer = async (text, to) => (await Promise.all(text.split("\n").map(async line =>
+  contactText.includes(line) ? line : (await translate(line, "en", to))?.text || line))).join("\n");
+
+async function answer(text) {
+  const t = text.toLowerCase(), letters = /\p{L}/u.test(text);
+  if (FILIPINO.test(t)) ctx.fil = true; // answer in the language of the guest's last clear message
+  else if (ENGLISH.test(t)) ctx.fil = false;
+  const homeWords = FILIPINO.test(t.replace(SHARED, "")) || ENGLISH.test(t.replace(SHARED, "")); // words that only English or Filipino has
+  // English and Filipino messages are answered right here and are never sent to the translator.
+  const home = !ctx.lang && !OTHER_SCRIPT.test(text);
+  let out = home ? reply(text) || (homeWords ? sorry() : "") : "", p, tr;
+  if (!out) {
+    p = say("…", "bot"); // the translator takes a moment
+    tr = letters ? await translate(text, "autodetect", "en") : null;
+    if (tr) {
+      // A short message is too little to tell its language ("hm po" comes back as German). So the chat only changes language on a message
+      // in another alphabet, in the language of the guest's phone, or of four words or more without English or Filipino words.
+      const sure = OTHER_SCRIPT.test(text) || tr.lang.slice(0, 2) === navigator.language.slice(0, 2)
+        || text.trim().split(/\s+/).length > 3 && (HOME.test(tr.lang) || !homeWords);
+      if (sure) ctx.lang = HOME.test(tr.lang) ? "" : tr.lang;
+    }
+    if (ctx.lang) ctx.fil = false;
+    if (!home && !(ctx.lang && tr)) out = reply(text); // English or Filipino after all, only numbers, or no translator
+    if (!out && tr) out = reply(tr.text); // the message in English
+    out ||= sorry();
+  }
+  const shown = ctx.lang && (tr || !letters) ? await translateAnswer(out, ctx.lang) : out;
+  if (p) p.textContent = shown;
+  else p = say(shown, "bot");
+  p.lang = shown !== out ? ctx.lang : ctx.fil ? "fil" : ""; // so screen readers pronounce the answer properly
+  if (ctx.offer) p.append(bookLink(ctx));
+  log.scrollTop = ctx.offer ? log.scrollHeight : p.offsetTop - log.offsetTop;
+}
+let turn = Promise.resolve(); // answers come one at a time and in order, even when the guest types fast
 function ask(text) {
   if (!text.trim()) return;
   say(text, "me");
-  const p = say(reply(text), "bot");
-  if (ctx.fil) p.lang = "fil"; // so screen readers pronounce the Taglish answer properly
-  if (ctx.offer) {
-    p.append(bookLink(ctx));
-    log.scrollTop = log.scrollHeight;
-  }
+  turn = turn.then(() => answer(text)).catch(console.error);
 }
 const WELCOME = `Hello! And welcome to ${CONFIG.name} website, how may I assist you today?
 
@@ -328,7 +377,9 @@ I can help you with:
 • Rooms and house rules
 • Check-in and check-out times
 • Payment and the down payment
-• Our location and contact details`;
+• Our location and contact details
+
+You can chat in any language. Other languages go through an online translator.`;
 
 function toggleChat(open, focus = true) {
   $("chat").hidden = !open;
