@@ -21,7 +21,8 @@ $("rate-cards").innerHTML = [
 
 const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 const tooMany = `We can host up to ${CONFIG.maxGuests} guests at a time.`;
-const roomsSummary = `${CONFIG.rooms.reduce((n, [rooms]) => n + rooms, 0)} rooms for up to ${CONFIG.maxGuests} guests.`;
+const roomCount = CONFIG.rooms.reduce((n, [rooms]) => n + rooms, 0);
+const roomsSummary = `${roomCount} rooms for up to ${CONFIG.maxGuests} guests.`;
 const roomList = CONFIG.rooms.map(([rooms, guests]) => `• ${plural(rooms, "room")} for ${guests} guests each`).join("\n");
 $("room-cards").innerHTML = CONFIG.rooms.map(([rooms, guests]) => `<article class="card"><h3>${plural(rooms, "room")}</h3><p class="price">${guests}</p><p>guests per room</p></article>`).join("");
 $("rules-list").innerHTML = CONFIG.houseRules.map(rule => `<li>${rule}</li>`).join("");
@@ -166,27 +167,64 @@ $("send-copy").onclick = copyRequest;
 $("send-messenger").addEventListener("click", copyRequest); // Messenger does not always keep the pre-filled text
 
 // ---- chat bot: fixed answers plus date and price lookups, no AI ----
+// It understands English, Tagalog, Taglish and Filipino chat shorthand ("hm po", "mgkno", "san loc", "g"),
+// and answers in Taglish when the guest writes in Tagalog. It does not learn by itself: new words are added below.
 
+const ctx = {}; // date, nights, guests, exclusive use and language (fil) mentioned so far in the chat
+const L = (en, fil) => ctx.fil ? fil : en;
+const FILIPINO = /\b(po|ba|ang|ng|sa|na|pa|hm|mgkno|mga|kung|para|buong|bahay|tao|araw|kami|kayo|nyo|niyo|ninyo|namin|magkano|ilan|ilang|pwede|pede|saan|kailan|kelan|meron|mayroon|wala|opo|oo|hindi|salamat|gabi|katao|kasya|bakante|lang|naman|yung|ano|anong|paano|pano|bukas|ngayon|magandang|kumusta|musta|sige|sabado|linggo|kwarto|presyo|bayad|bawal|oras)\b/;
+const ENGLISH = /\b(the|is|are|how|what|when|where|do|does|can|could|we|you|your|please|there|have|has|much|many|thanks|thank)\b/;
+const GREETING = /\b(?:good|gud|magandang|gandang)\s*(?:morning|am|afternoon|noon|pm|evening|eve|night|day|umaga|tanghali|hapon|gabi|araw)\b/g; // "magandang gabi" is a greeting, not a question about nights
+const BOOK = /book|reserv|\bres\b|walk.?in|kukunin|kunin/;
+const YES = /^\W*(g|go|game|sige|cge|ge|ok|okay|oks|okie|k|yes|yep|yup|oo|opo|push|tara|noted)\b/; // "g" is chat shorthand for "game": let's go
+// "25 pax", "25 po kami", "kami ay 25", or just "25"
+const PAX = new RegExp(`(\\d+)\\s*(?:po\\s+)?(?:${GUEST_WORDS}|kami(?:ng)?|kmi|ppl|pips|peeps|bisita)\\b|(?:kami ay|we are|we're|group of|good for)\\s*(\\d+)|^\\s*(\\d+)\\s*(?:po)?\\s*$`);
+
+const policyFil = `Kailangan po ng ${CONFIG.downPaymentPercent}% down payment para ma-secure ang date ninyo. Non-refundable po ang down payment. Online payment lang po.`;
+const tooManyFil = `Hanggang ${CONFIG.maxGuests} guests po ang kasya sa amin.`;
+const rulesList = CONFIG.houseRules.map(rule => "• " + rule).join("\n") + "\n" + CONFIG.houseRulesNote;
+
+// Each line: [words in the guest's message, the answer in English, the answer in Taglish]. The first line that matches wins.
 const ANSWERS = [
-  [/pay|deposit|gcash|down ?payment|refund|cancel|bank/, policy + (CONFIG.bookingEndpoint ? "\nSend a booking request on this page and we will email you the payment details." : "\nFor the payment details, please message us:\n" + contactText)],
-  [/check.?in|check.?out|what time|oras|early|late/, `Check-in is ${CONFIG.checkIn} and check-out is ${CONFIG.checkOut}.`],
-  [/exclusive|private|whole/, `Exclusive use of the whole guesthouse is ${peso(R.exclusivePrice)} per night for up to ${R.exclusivePax} guests.`],
-  [/rate|price|how much|magkano|cost|bayad|hm\b|peak|season|weekend|weekday/, `Per night: ${peso(R.perPerson)} per person. In ${peakLabel} (peak season): ${peso(R.perPersonPeak)} on weekdays, ${peso(R.perPersonPeakWeekend)} on weekends (${weekendLabel}). Groups of ${R.groupMin}–${R.groupMax}: ${peso(R.groupPrice)} flat. Exclusive use: ${peso(R.exclusivePrice)} for up to ${R.exclusivePax} guests.\nTell me your date and number of guests for an exact price.`],
-  [/night|how long|gabi/, `You can book 1 to ${form.nights.max} nights. Prices are per night. Check-in is ${CONFIG.checkIn} and check-out is ${CONFIG.checkOut}.\nTell me your dates, for example "January 1-2", and I will check them.`],
-  [/max|\bmost\b|limit|capacity|kasya|ilan|how many.*(people|guest|pax|person|head|tao)/, `${tooMany}\n${roomList}`],
-  [/avail|vacan|bakante|date|schedule|kailan/, `Tell me the date, for example "March 15", and I will check it. You can also see the calendar on this page.`],
-  [/book|reserv/, "Use the booking form on this page: pick your date and number of guests, see your price, then send us the request. Or tell me your date and number of guests here.\n" + policy],
-  [/where|location|address|saan|map|direction/, CONFIG.address ? `We are at: ${CONFIG.address}` : "Please message us for directions:\n" + contactText],
-  [/rule|allowed|bawal|fined|penalt|drunk|litter/, "House rules:\n" + CONFIG.houseRules.map(rule => "• " + rule).join("\n") + "\n" + CONFIG.houseRulesNote],
-  [/room|bed|sleep|accommodat/, roomsSummary + "\n" + roomList],
-  [/pool|kitchen|cook|amenit|air.?con|parking|facilit|wi-?fi|internet|roof|deck|lounge|dining/, "We have a swimming pool, air-conditioned rooms, WiFi, a kitchen and dining area, a lounge, a roof deck and parking. See the photos on this page."],
-  [/contact|phone|number|call|email|facebook|messenger|talk|owner|human/, "You can reach us here:\n" + contactText],
-  [/thank|salamat/, "You're welcome! Anything else?"],
-  [/\b(hi|hello|hey|kumusta|kamusta)\b|good (morning|afternoon|evening)/, "Hello! Ask me about rates, available dates, check-in times or how to book."],
+  [/pay|deposit|gcash|g-cash|\bmaya\b|down ?payment|\bdp\b|refund|cancel|bank|\bmop\b|cash|(paano|pano|saan|san).*bayad|mag-?bayad|bayaran|hulog|installment/,
+    policy + (CONFIG.bookingEndpoint ? "\nSend a booking request on this page and we will email you the payment details." : "\nFor the payment details, please message us:\n" + contactText),
+    policyFil + (CONFIG.bookingEndpoint ? "\nMag-send po ng booking request sa page na ito at i-e-email namin ang payment details." : "\nPara sa payment details, i-message po kami:\n" + contactText)],
+  [/che[ck]+.?in|che[ck]+.?out|what time|oras|early|late|time ?in|time ?out/,
+    `Check-in is ${CONFIG.checkIn} and check-out is ${CONFIG.checkOut}.`,
+    `Ang check-in po ay ${CONFIG.checkIn} at ang check-out ay ${CONFIG.checkOut}.`],
+  [/exclusive|private|whole|buong|solo|pribado/,
+    `Exclusive use of the whole guesthouse is ${peso(R.exclusivePrice)} per night for up to ${R.exclusivePax} guests.`,
+    `Ang exclusive use ng buong guesthouse ay ${peso(R.exclusivePrice)} per night po, para sa hanggang ${R.exclusivePax} guests.`],
+  [/\brates?\b|pri[cz]e|pricing|how ?much|hw much|ma?g\s?ka?n[ou]|cost|bayad|\bhm\b|peak|season|weekend|weekday|presyo|singil|per head|entrance/,
+    `Per night: ${peso(R.perPerson)} per person. In ${peakLabel} (peak season): ${peso(R.perPersonPeak)} on weekdays, ${peso(R.perPersonPeakWeekend)} on weekends (${weekendLabel}). Groups of ${R.groupMin}–${R.groupMax}: ${peso(R.groupPrice)} flat. Exclusive use: ${peso(R.exclusivePrice)} for up to ${R.exclusivePax} guests.\nTell me your date and number of guests for an exact price.`,
+    `Per night po: ${peso(R.perPerson)} per person. Sa ${peakLabel} (peak season): ${peso(R.perPersonPeak)} sa weekdays, ${peso(R.perPersonPeakWeekend)} sa weekends (${weekendLabel}). Groups of ${R.groupMin}–${R.groupMax}: ${peso(R.groupPrice)} flat. Exclusive use: ${peso(R.exclusivePrice)} para sa hanggang ${R.exclusivePax} guests.\nSabihin po ninyo ang date at kung ilan kayo para sa exact price.`],
+  [/night|how long|gabi|gaano katagal|ilang araw/,
+    `You can book 1 to ${form.nights.max} nights. Prices are per night. Check-in is ${CONFIG.checkIn} and check-out is ${CONFIG.checkOut}.\nTell me your dates, for example "January 1-2", and I will check them.`,
+    `Pwede po mag-book ng 1 hanggang ${form.nights.max} nights. Per night po ang presyo. Ang check-in ay ${CONFIG.checkIn} at ang check-out ay ${CONFIG.checkOut}.\nSabihin po ninyo ang dates, halimbawa "January 1-2", at iche-check ko.`],
+  [/room|bed|sleep|accommodat|kwarto|kuwarto|kama\b|tulog|higaan/, roomsSummary + "\n" + roomList, `Meron po kaming ${roomCount} rooms para sa hanggang ${CONFIG.maxGuests} guests.\n${roomList}`],
+  [/max|\bmost\b|limit|capacity|kasya|\bilan|how many.*(people|guest|pax|person|head|tao)|pinaka.?marami/, `${tooMany}\n${roomList}`, `${tooManyFil}\n${roomList}`],
+  [/avail|vacan|bakante|date|\bsched|\bsked|kailan|kelan|slot|open|puno|fully/,
+    `Tell me the date, for example "March 15", and I will check it. You can also see the calendar on this page.`,
+    `Sabihin po ninyo ang date, halimbawa "March 15", at iche-check ko. Makikita rin po ang calendar sa page na ito.`],
+  [BOOK,
+    "Use the booking form on this page: pick your date and number of guests, see your price, then send us the request. Or tell me your date and number of guests here.\n" + policy,
+    "Gamitin po ang booking form sa page na ito: piliin ang date at ilang guests, makikita ang presyo, tapos i-send ang request. O sabihin po dito ang date at kung ilan kayo.\n" + policyFil],
+  [/where|location|\bloc\b|address|saan|\bsan\b|map|direction|landmark|waze|pumunta|papunta|commute/,
+    CONFIG.address ? `We are at: ${CONFIG.address}` : "Please message us for directions:\n" + contactText,
+    CONFIG.address ? `Nasa ${CONFIG.address} po kami.` : "Para sa directions, i-message po kami:\n" + contactText],
+  [/rule|allowed|bawal|fined|penalt|drunk|litter|patakaran|multa|lasing|inom|alak|kalat|basura/, "House rules:\n" + rulesList, "House rules po:\n" + rulesList],
+  [/pool|kitchen|cook|amenit|air.?con|parking|facilit|wi-?fi|internet|roof|deck|lounge|dining|swim|langoy|kusina|luto|erkon|paradahan|garahe|inclusion|included|kasali|ano.*meron/,
+    "We have a swimming pool, air-conditioned rooms, WiFi, a kitchen and dining area, a lounge, a roof deck and parking. See the photos on this page.",
+    "Meron po kaming swimming pool, air-conditioned rooms, WiFi, kitchen at dining area, lounge, roof deck at parking. Makikita po ang photos sa page na ito."],
+  [/contact|phone|number|call|email|facebook|messenger|talk|owner|human|\bfb\b|\bpm\b|\bdm\b|message|msg|tawag|kausap|viber|whatsapp|resched|rebook|lipat/,
+    "You can reach us here:\n" + contactText,
+    "Pwede po ninyo kaming ma-contact dito:\n" + contactText],
+  [/thank|salamat|slmt|\b(ty|tnx|thx|tysm|tenks|thnx|thanx)\b/, "You're welcome! Anything else?", "Walang anuman po! May iba pa po ba kayong tanong?"],
+  [/\b(hi|hello|helo|hey|kumusta|kamusta|musta)\b|inquir|tanong|question/,
+    "Hello! Ask me about rates, available dates, check-in times or how to book.",
+    "Hello po! Pwede po kayong magtanong tungkol sa rates, available dates, check-in times o kung paano mag-book."],
 ];
 
-const ctx = {}; // date, nights, guests and exclusive use mentioned so far in the chat
-const PAX = new RegExp(`(\\d+)\\s*(?:${GUEST_WORDS})|^\\s*(\\d+)\\s*$`); // "25 pax", or just "25"
 // A date of each kind (regular, peak weekday, peak weekend), for prices quoted without a date.
 function sampleDate(peak, weekend) {
   for (let d = "2001-01-01"; d < "2002-01-01"; d = addDays(d, 1)) if (isPeak(d, R) === peak && isWeekend(d, R) === weekend) return d;
@@ -197,38 +235,52 @@ function priceText(pax, date, nights) {
   const price = (d, n = 1) => quote({ checkIn: d, nights: n, pax, exclusive: !!ctx.exclusive }, R).total;
   const who = `${pax} guest${pax > 1 ? "s" : ""}${ctx.exclusive ? ", exclusive use" : ""}`;
   const regular = date ? price(date, nights) : price(sampleDate(false, false)), weekday = price(sampleDate(true, false)), weekend = price(sampleDate(true, true));
-  if (regular == null) return `For exclusive stays of more than ${R.exclusivePax} guests we quote directly. Please message us:\n${contactText}`;
-  if (date) return `${who}: ${peso(regular)} for ${plural(nights, "night")}.`;
-  return (regular === weekday && regular === weekend ? `${who}: ${peso(regular)} per night.`
-    : `${who}: ${peso(regular)} per night. In ${peakLabel} (peak season): ${peso(weekday)} on weekdays, ${peso(weekend)} on weekends.`)
-    + "\nTell me your date and I will check if it is free.";
+  if (regular == null) return L(`For exclusive stays of more than ${R.exclusivePax} guests we quote directly. Please message us:\n`, `Para sa exclusive stays na higit sa ${R.exclusivePax} guests, kami po mismo ang magbibigay ng presyo. I-message po kami:\n`) + contactText;
+  if (date) return L(`${who}: ${peso(regular)} for ${plural(nights, "night")}.`, `${who}: ${peso(regular)} po para sa ${plural(nights, "night")}.`);
+  return (regular === weekday && regular === weekend ? L(`${who}: ${peso(regular)} per night.`, `${who}: ${peso(regular)} per night po.`)
+    : L(`${who}: ${peso(regular)} per night. In ${peakLabel} (peak season): ${peso(weekday)} on weekdays, ${peso(weekend)} on weekends.`,
+      `${who}: ${peso(regular)} per night po. Sa ${peakLabel} (peak season): ${peso(weekday)} sa weekdays, ${peso(weekend)} sa weekends.`))
+    + L("\nTell me your date and I will check if it is free.", "\nSabihin po ang date at iche-check ko kung available.");
+}
+
+// The guest agrees to the date and price just quoted ("book ko na", "sige po", "g"): ask() adds the booking link.
+function goBook() {
+  ctx.offer = true;
+  return L("Great! Tap the button below to open the booking form with your details filled in.", "Sige po! Pindutin ang button sa ibaba para buksan ang booking form na may laman na ang details ninyo.");
 }
 
 function reply(text) {
-  const t = text.toLowerCase();
+  let t = text.toLowerCase();
+  if (FILIPINO.test(t)) ctx.fil = true; // answer in the language of the guest's last clear message
+  else if (ENGLISH.test(t)) ctx.fil = false;
+  t = t.replace(GREETING, "hello");
   ctx.offer = false; // set when the answer is about a free date and a number of guests, so ask() adds a booking link
-  const stay = findStay(t, today); // "March 15", or a stay like "January 1-2"
+  const stay = findStay(t, today); // "March 15", "sa Sabado", or a stay like "January 1-2"
   const pax = Number((t.match(PAX) || []).slice(1).find(Boolean)) || 0;
-  const nights = Number((t.match(/(\d+)\s*(?:nights?|gabi)/) || [])[1]) || stay?.nights;
+  const nights = Number((t.match(/(\d+)\s*(?:nights?|gabi|n\b)/) || [])[1]) || stay?.nights || (/overnight/.test(t) ? 1 : 0); // "2 nights", "3d2n"
   if (stay) ctx.date = stay.checkIn;
   if (nights) ctx.nights = nights;
   if (pax) ctx.pax = pax;
-  if (/not exclusive|shared|per (person|head)/.test(t)) ctx.exclusive = false;
-  else if (/exclusive|whole (place|house)/.test(t)) ctx.exclusive = true;
+  if (/(not|hindi|di) exclusive|shared|per (person|head)/.test(t)) ctx.exclusive = false;
+  else if (/exclusive|whole (place|house)|buong (lugar|bahay|guesthouse|resort|place)/.test(t)) ctx.exclusive = true;
   if (stay || pax || nights) {
     const n = ctx.nights || 1;
-    if (ctx.pax > CONFIG.maxGuests) { delete ctx.pax; return tooMany; }
-    if (n > form.nights.max) { delete ctx.nights; return `You can book up to ${form.nights.max} nights here. For a longer stay, please contact us:\n${contactText}`; }
-    if (ctx.date && ctx.date < today) { delete ctx.date; return "That date has already passed. Which date would you like?"; }
+    if (ctx.pax > CONFIG.maxGuests) { delete ctx.pax; return L(tooMany, tooManyFil); }
+    if (n > form.nights.max) { delete ctx.nights; return L(`You can book up to ${form.nights.max} nights here. For a longer stay, please contact us:\n`, `Hanggang ${form.nights.max} nights po ang pwedeng i-book dito. Para sa mas mahabang stay, i-message po kami:\n`) + contactText; }
+    if (ctx.date && ctx.date < today) { delete ctx.date; return L("That date has already passed. Which date would you like?", "Lumipas na po ang date na iyan. Anong date po ang gusto ninyo?"); }
     const clash = ctx.date && firstBooked(ctx.date, n, CONFIG.booked);
-    if (clash) { delete ctx.date; return `Sorry, ${niceDate(clash)} is already booked. Tell me another date, or see the calendar on this page.`; }
-    const free = ctx.date ? `${niceDate(ctx.date)} to ${niceDate(addDays(ctx.date, n))} (${plural(n, "night")}) is available. ` : "";
-    if (!ctx.pax) return free + "How many guests are coming?";
+    if (clash) { delete ctx.date; return L(`Sorry, ${niceDate(clash)} is already booked. Tell me another date, or see the calendar on this page.`, `Pasensya na po, booked na ang ${niceDate(clash)}. Sabihin po ang ibang date, o tingnan ang calendar sa page na ito.`); }
+    const until = ctx.date && `${niceDate(addDays(ctx.date, n))} (${plural(n, "night")})`;
+    const free = !ctx.date ? "" : L(`${niceDate(ctx.date)} to ${until} is available. `, `Available po ang ${niceDate(ctx.date)} hanggang ${until}. `);
+    if (!ctx.pax) return free + L("How many guests are coming?", "Ilan po kayo?");
     ctx.offer = !!ctx.date;
     return free + priceText(ctx.pax, ctx.date, n);
   }
-  for (const [pattern, answer] of ANSWERS) if (pattern.test(t)) return answer;
-  return "Sorry, I can only answer questions about rates, rooms, dates, check-in and booking. For anything else, please contact us:\n" + contactText;
+  if (ctx.date && ctx.pax && BOOK.test(t)) return goBook();
+  for (const [pattern, en, fil] of ANSWERS) if (pattern.test(t)) return L(en, fil);
+  if (YES.test(t)) return ctx.date && ctx.pax ? goBook() : L("Okay! Tell me your date and number of guests and I will give you the price.", "Sige po! Sabihin po ninyo ang date at kung ilan kayo, at ibibigay ko ang presyo.");
+  return L("Sorry, I do not know that one yet. I can help with rates, rooms, available dates, check-in and booking. For anything else, please contact us:\n",
+    "Pasensya na po, hindi ko pa alam ang sagot diyan. Pwede po akong tumulong sa rates, rooms, available dates, check-in at booking. Para sa ibang tanong, i-message po kami:\n") + contactText;
 }
 
 const log = $("chat-log");
@@ -261,6 +313,7 @@ function ask(text) {
   if (!text.trim()) return;
   say(text, "me");
   const p = say(reply(text), "bot");
+  if (ctx.fil) p.lang = "fil"; // so screen readers pronounce the Taglish answer properly
   if (ctx.offer) {
     p.append(bookLink(ctx));
     log.scrollTop = log.scrollHeight;

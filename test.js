@@ -57,6 +57,19 @@ assert.deepEqual(stay("March 13th-15th, 2028"), ["2028-03-13", 2]);
 assert.deepEqual(stay("Dec 24 - 25 pax"), ["2026-12-24", undefined]); // 25 guests, not the 25th
 assert.deepEqual(stay("march 15"), ["2027-03-15", undefined]);
 assert.equal(stay("feb 27-30"), null);
+// Tagalog dates and everyday words (the test's "today" is a Monday)
+assert.deepEqual(stay("ika-15 ng marso"), ["2027-03-15", undefined]);
+assert.deepEqual(stay("15th of march"), ["2027-03-15", undefined]);
+assert.deepEqual(stay("enero 1-2"), ["2027-01-01", 1]);
+assert.deepEqual(stay("disyembre 24 po"), ["2026-12-24", undefined]);
+assert.deepEqual(stay("available ba sa sabado?"), ["2026-12-05", undefined]);
+assert.deepEqual(stay("sat-sun 20 pax"), ["2026-12-05", 1]);
+assert.deepEqual(stay("biyernes hanggang linggo"), ["2026-12-04", 2]);
+assert.deepEqual(stay("monday"), ["2026-12-07", undefined]); // not today
+assert.deepEqual(stay("may bakante ba bukas?"), ["2026-12-01", undefined]);
+assert.deepEqual(stay("ngayong gabi"), ["2026-11-30", undefined]);
+assert.deepEqual(stay("ngayong sabado"), ["2026-12-05", undefined]);
+for (const notADate of ["may 25 pax kami", "are you open on sundays", "wedding", "hm po"]) assert.equal(stay(notADate), null, notADate);
 assert.equal(findDate("is march 15 available?", today), "2027-03-15");
 assert.equal(findDate("Dec 24 for 25 pax", today), "2026-12-24");
 assert.equal(findDate("nov 30", today), "2026-11-30");

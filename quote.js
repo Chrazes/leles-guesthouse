@@ -29,19 +29,35 @@ function quote({ checkIn, nights, pax, exclusive }, r) {
 }
 
 const GUEST_WORDS = "pax|people|persons?|guests?|adults?|heads?|katao|tao"; // also used by the chat bot in app.js
+const TO = "-|–|—|to|till?|until|hanggang|hangang";
 const MONTH = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?\\s+";
-const DAY = "(\\d{1,2})(?!\\d)(?:st|nd|rd|th)?";
+// A number followed by a word for guests or nights is not a day of the month: "may 25 pax kami", "Dec 24 - 25 pax".
+const DAY = `(\\d{1,2})(?!\\d)(?:st|nd|rd|th)?(?!\\s*(?:${GUEST_WORDS}|nights?|gabi)\\b)`;
 const YEAR = "(?:,?\\s+(\\d{4}))?";
-// A date, optionally followed by "-" or "to" and a second date. A number of guests or nights after the dash is not a date ("Dec 24 - 25 pax").
-const STAY = new RegExp(`\\b${MONTH}${DAY}${YEAR}(?:\\s*(?:-|–|—|to|until|hanggang)\\s*(?:${MONTH})?${DAY}(?!\\s*(?:${GUEST_WORDS}|nights?|gabi))${YEAR})?\\b`);
+// A date, optionally followed by "-" or "to" and a second date.
+const STAY = new RegExp(`\\b${MONTH}${DAY}${YEAR}(?:\\s*(?:${TO})\\s*(?:${MONTH})?${DAY}${YEAR})?\\b`);
+const TAGALOG_MONTHS = { enero: "jan", pebrero: "feb", abril: "apr", hunyo: "jun", hulyo: "jul", agosto: "aug", setyembre: "sep", oktubre: "oct", nobyembre: "nov", disyembre: "dec" }; // marso and mayo already start like the English names
+const TAGALOG_MONTH = new RegExp(`\\b(${Object.keys(TAGALOG_MONTHS).join("|")})\\b`, "g");
+const DAY_FIRST = /\b(?:ika-?|a-?)?(\d{1,2})(?:st|nd|rd|th)?\s+(?:of|ng)\s+((?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*)/g; // "15th of March", "ika-15 ng Marso"
+const WEEKDAYS = ["sun linggo", "mon lunes", "tue martes", "wed miyerkules myerkules", "thu huwebes", "fri biyernes byernes", "sat sabado"]; // position = Date.getDay()
+const WEEKDAY = "(sun(?:day)?|mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:rs?|rsday)?|fri(?:day)?|sat(?:urday)?|linggo|lunes|martes|mi?yerkules|huwebes|bi?yernes|sabado)";
+const WEEKDAY_STAY = new RegExp(`\\b${WEEKDAY}\\b(?:\\s*(?:${TO})\\s*${WEEKDAY}\\b)?`);
 
-// Finds a date ("2027-03-15", "March 15", "mar 15, 2027") or a stay ("Jan 1-2", "Jan 1 to 2", "Dec 30 - Jan 2") in a chat message.
+// Finds a date or a stay in a chat message, in English or Tagalog:
+// "2027-03-15", "March 15", "mar 15, 2027", "ika-15 ng Marso", "Jan 1-2", "Dec 30 - Jan 2", "sa Sabado", "sat-sun", "bukas".
 // Returns { checkIn, nights }. nights is set only for a stay: its second date is the check-out day. No year means the next such date.
 function findStay(text, today) {
   const iso = text.match(/\b\d{4}-\d{2}-\d{2}\b/);
   if (iso) return toStr(toDate(iso[0])) === iso[0] ? { checkIn: iso[0] } : null;
-  const m = text.toLowerCase().match(STAY);
-  if (!m) return null;
+  const t = text.toLowerCase().replace(TAGALOG_MONTH, w => TAGALOG_MONTHS[w]).replace(DAY_FIRST, "$2 $1");
+  const m = t.match(STAY);
+  if (!m) {
+    const dow = name => WEEKDAYS.findIndex(names => names.split(" ").some(n => name.startsWith(n)));
+    const w = t.match(WEEKDAY_STAY), r = t.match(/\b(?:(today|tonight|ngayon(?:g (?:gabi|araw))?)|tomorrow|tmrw|bukas)\b/);
+    // a weekday means the next one; "bukas" also means "open", and "are you open?" gets tomorrow's availability, which answers it too
+    if (w) return { checkIn: addDays(today, (dow(w[1]) - toDate(today).getDay() + 7) % 7 || 7), nights: w[2] ? (dow(w[2]) - dow(w[1]) + 7) % 7 || 7 : undefined };
+    return r && { checkIn: addDays(today, r[1] ? 0 : 1) };
+  }
   const month = name => "janfebmaraprmayjunjulaugsepoctnovdec".indexOf(name) / 3;
   const thisYear = Number(today.slice(0, 4)), year = Number(m[3] || m[6]);
   const d = new Date(year || thisYear, month(m[1]), m[2]);
