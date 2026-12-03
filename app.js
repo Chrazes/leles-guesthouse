@@ -460,6 +460,20 @@ $("chat-hello-close").onclick = () => { $("chat-hello").hidden = true; };
 if (matchMedia("(max-width: 640px)").matches) $("chat-hello").hidden = false;
 else toggleChat(true, false); // without focus, so the page does not jump to the chat's text box
 
+// ---- moving pool photo ----
+
+// The pool photo with gentle movement, made with Higgsfield from the real photo. It loads after the page and fades in over
+// the still photo, which stays if the clip cannot play. Guests who asked for less motion or less data keep the still photo.
+const heroVideo = $("hero-video"), heroPause = $("hero-pause");
+heroVideo.onplaying = () => { heroVideo.classList.add("on"); heroPause.hidden = false; };
+heroPause.onclick = () => {
+  const pause = !heroVideo.paused;
+  heroPause.setAttribute("aria-pressed", pause);
+  pause ? heroVideo.pause() : heroVideo.play();
+};
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches && !navigator.connection?.saveData)
+  addEventListener("load", () => { heroVideo.src = "images/pool.mp4"; });
+
 // ---- language menu ----
 
 function setLanguage(code) {
