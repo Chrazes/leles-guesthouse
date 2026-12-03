@@ -171,10 +171,4 @@ for (const [, text] of fs.readFileSync("app.js", "utf8").matchAll(/\b[Tt]\("([^"
 assert.ok(needed.length > 100);
 for (const text of needed) assert.ok(TEXT[text], `no translation in lang.js for: ${text}`);
 
-// ---- moving pool photo ----
-
-const clip = fs.readFileSync("app.js", "utf8").match(/heroVideo\.src = "([^"]+)"/)[1];
-assert.ok(fs.statSync(clip).size < 2.5e6, "the pool clip must stay small for guests on mobile data");
-assert.ok(fs.readFileSync("index.html", "utf8").includes("media-src 'self'"), "the security policy must allow the site's own clip");
-
 console.log("all checks passed");

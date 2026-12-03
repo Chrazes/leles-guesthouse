@@ -11,7 +11,6 @@ const TEXT = {
   // ---- top of the page ----
   "Skip to content": { fil: "Lumaktaw sa nilalaman", ko: "본문으로 건너뛰기", ja: "本文へスキップ", zh: "跳到主要内容" },
   "Main": { fil: "Pangunahing menu", ko: "주 메뉴", ja: "メインメニュー", zh: "主菜单" },
-  "Pause the moving photo": { fil: "I-pause ang gumagalaw na larawan", ko: "움직이는 사진 일시정지", ja: "動く写真を一時停止", zh: "暂停动态照片" },
   "Language": { fil: "Wika", ko: "언어", ja: "言語", zh: "语言" },
   "The place": { fil: "Ang lugar", ko: "숙소 소개", ja: "施設紹介", zh: "住宿介绍" },
   "Rates": { fil: "Mga presyo", ko: "요금", ja: "料金", zh: "价格" },
