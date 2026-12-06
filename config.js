@@ -29,7 +29,7 @@ const CONFIG = {
 
   // Web address of the Google booking script (Apps Script: Deploy > Web app). It emails quotations and keeps the owner's schedule.
   // While this is "", guests send their request by Messenger or email instead.
-  bookingEndpoint: "",
+  bookingEndpoint: "https://script.google.com/macros/s/AKfycbzhwrpTj_RE31uSjdzAVCQfGI0mq7xX8XkJMs_F6BnOLaE64H2HXxrh_LQLkuM6ej_w/exec",
 
   // Changing a price? Change RATES in backend/booking-script.js and in the Google script too (node test.js checks they match).
   rates: {
