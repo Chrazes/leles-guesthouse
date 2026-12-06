@@ -16,6 +16,7 @@ const CONFIG = {
   maxGuests: 90, // the most guests hosted at one time; MAX_GUESTS in backend/booking-script.js must match
 
   houseRules: [
+    "Bring your own plates, glasses, spoons and forks.",
     "No destruction of property.",
     "No running around the pool.",
     "No stealing.",

@@ -170,6 +170,7 @@ const TEXT = {
 
   // ---- house rules (the rules themselves come from config.js: change a rule there and change its line here too) ----
   "House rules": { fil: "Mga patakaran", ko: "이용 규칙", ja: "ハウスルール", zh: "住宿守则" },
+  "Bring your own plates, glasses, spoons and forks.": { fil: "Magdala ng sariling plato, baso, kutsara at tinidor.", ko: "접시, 컵, 숟가락, 포크는 각자 가져와 주세요.", ja: "お皿、コップ、スプーン、フォークはご持参ください。", zh: "请自带盘子、杯子、勺子和叉子。" },
   "No destruction of property.": { fil: "Bawal manira ng ari-arian.", ko: "시설물을 파손하지 마세요.", ja: "施設や備品を壊さないでください。", zh: "禁止损坏财物。" },
   "No running around the pool.": { fil: "Bawal tumakbo sa paligid ng pool.", ko: "수영장 주변에서 뛰지 마세요.", ja: "プールの周りを走らないでください。", zh: "禁止在泳池周围奔跑。" },
   "No stealing.": { fil: "Bawal magnakaw.", ko: "물건을 훔치지 마세요.", ja: "盗みは禁止です。", zh: "禁止偷窃。" },
