@@ -5,7 +5,7 @@ const CONFIG = {
   // Contact details. Set one to "" to hide it.
   phone: "+63 917 821 9560",
   messenger: "LelesGuestHouse", // the part after facebook.com/ in the page's link
-  email: "leleguesthouse@gmail.com",
+  email: "leles.guesthouse@gmail.com",
   address: "Lian, Philippines",
 
   checkIn: "2:00 PM",
