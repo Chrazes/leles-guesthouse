@@ -376,8 +376,10 @@ async function translate(text, from, to) {
   return null;
 }
 // An answer, translated line by line (the translator only takes short texts). Contact details, and lines it cannot translate, stay as they are.
-const translateAnswer = async (text, to) => (await Promise.all(text.split("\n").map(async line =>
-  contactText.includes(line) ? line : (await translate(line, "en", to))?.text || line))).join("\n");
+const translateAnswer = async (text, to) => (await Promise.all(text.split("\n").map(async line => {
+  const shown = !contactText.includes(line) && (await translate(line, "en", to))?.text;
+  return shown && safeTranslation(line, shown) ? shown : line;
+}))).join("\n");
 
 // question: the English behind one of the quick-question buttons, which needs no language guessing.
 async function answer(text, question) {

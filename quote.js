@@ -76,4 +76,13 @@ function findStay(text, today) {
   return d.getDate() === Number(m[2]) ? { checkIn: toStr(d), nights } : null; // rejects dates like Feb 30
 }
 
-if (typeof module !== "undefined") module.exports = { quote, addDays, firstBooked, findStay, downPayment };
+// The chat's online translator learns from anyone, so a stranger could plant a false "translation" of one of the bot's answers there.
+// A translated line with a link, or with a number its English line does not have (someone else's GCash, another price), is not shown.
+// Up to three small numbers are fine: "March" becomes 3月 and 2:00 PM becomes 14:00.
+const numbersIn = s => (s.normalize("NFKC").match(/\p{Nd}+(?:[.,\s]\p{Nd}{3})*(?!\p{Nd})/gu) || []).map(n => Number(n.replace(/[.,\s]/g, "")));
+function safeTranslation(english, translated) {
+  const known = numbersIn(english), extra = numbersIn(translated).filter(n => !known.includes(n));
+  return extra.length <= 3 && extra.every(n => n <= 24) && !/https?:|www\.|@|\.[a-z]{2,}/i.test(translated);
+}
+
+if (typeof module !== "undefined") module.exports = { quote, addDays, firstBooked, findStay, downPayment, safeTranslation };

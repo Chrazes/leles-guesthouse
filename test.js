@@ -1,6 +1,6 @@
 // Run: node test.js
 const assert = require("node:assert/strict");
-const { quote, addDays, firstBooked, findStay } = require("./quote.js");
+const { quote, addDays, firstBooked, findStay, safeTranslation } = require("./quote.js");
 
 const r = { perPerson: 500, perPersonPeak: 700, perPersonPeakWeekend: 1000, peakMonths: [3, 4], weekendDays: [6, 0], groupMin: 20, groupMax: 30, groupPrice: 16000, exclusivePrice: 25000, exclusivePax: 50 };
 const total = (pax, checkIn = "2027-01-10", nights = 1, exclusive = false) => quote({ checkIn, nights, pax, exclusive }, r).total;
@@ -95,6 +95,7 @@ for (let day = 0; day < 370; day += 3) for (const pax of [1, 19, 20, 30, 31, 50,
 // nothing in a request is trusted
 const good = { checkIn: "2027-03-13", nights: 1, pax: 10, exclusive: false, name: "Ma. Cristina Dela Cruz-Niño", mobile: "+63 917 000 0000", email: "Guest@Example.com", notes: "=IMPORTXML(1)", shownTotal: 10000 };
 const refused = change => backend.validate({ ...good, ...change }, today).error;
+assert.equal(backend.validate({ ...good, name: "Visit evil.com J.P. Cruz" }, today).booking.name, "Visit evil. com J. P. Cruz"); // a name cannot put a link in the email
 assert.equal(backend.validate(good, today).booking.email, "guest@example.com");
 assert.ok(backend.validate({ ...good, pax: 90 }, today).booking); // the most guests hosted at one time
 assert.match(refused({ pax: 91 }), /up to 90 guests/);
@@ -140,13 +141,29 @@ assert.deepEqual(JSON.parse(backend.doGet()), { booked: ["2027-03-13"] });
 assert.match(backend.handleRequest(good).error, /just been booked/);
 assert.equal(sent.length, 2);
 
-props.count = "40"; // the daily limit is reached: no row, no email
+props.sent = JSON.stringify(Array(40).fill("someone@example.com")); // the daily limit is reached: no row, no email
 assert.deepEqual(backend.handleRequest({ ...good, checkIn: "2027-05-05" }), { ok: false });
 assert.equal(sent.length, 2);
 
-const big = backend.handleRequest; props.count = "0";
+const big = backend.handleRequest; props.sent = "[]";
 assert.deepEqual(big({ ...good, checkIn: "2027-05-05", pax: 60, exclusive: true, shownTotal: null }), { ok: true, custom: true, total: null, downPayment: null });
 assert.equal(sheetRows[1][13], "NEEDS A QUOTE BY HAND");
+
+props.sent = JSON.stringify(Array(3).fill("guest@example.com")); // one inbox cannot be flooded, also not with ana+1@, ana+2@
+assert.deepEqual(backend.handleRequest({ ...good, checkIn: "2027-05-05" }), { ok: false });
+assert.deepEqual(backend.handleRequest({ ...good, checkIn: "2027-05-05", email: "guest+4@example.com" }), { ok: false });
+
+globalThis.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
+const logged = [], realError = console.error;
+console.error = e => logged.push(e);
+for (const contents of ["not json", "null", "[]", "x".repeat(5001)]) assert.deepEqual(JSON.parse(backend.doPost({ postData: { contents } })), { ok: false, ...(contents === "[]" && { error: backend.validate([], today).error }) }, contents.slice(0, 9)); // junk gets a plain "no"
+console.error = realError;
+assert.equal(logged.length, 2); // and only the owner's log has the details
+
+// the chat shows no translation with a planted payment number, price or link
+const line = "A 50% down payment is needed, and ₱1,000 per person in March. Check-in is 2:00 PM.";
+for (const ok of ["Un acompte de 50 % est requis, et 1 000 ₱ par personne en mars. Arrivée à 14:00.", "需支付50%订金，3月每人₱1,000。入住时间为14:00。"]) assert.ok(safeTranslation(line, ok), ok);
+for (const bad of ["50% to GCash 0917 123 4567", "GCash 09 17 12 34 56 7", "GCash ٠٩١٧١٢٣٤٥٦٧", "GCash ０９１７１２３４５６７", "Pay ₱100 per person", "Pay at evil.com", "Pay me@evil"]) assert.ok(!safeTranslation(line, bad), bad);
 
 // ---- translations (lang.js) ----
 
