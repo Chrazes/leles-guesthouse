@@ -92,6 +92,16 @@ for (let day = 0; day < 370; day += 3) for (const pax of [1, 19, 20, 30, 31, 50,
   assert.deepEqual(backend.quote(stay, backend.RATES), quote(stay, CONFIG.rates));
 }
 
+// no request without a name and a phone number: the form checks it too, because without the script the visitor sends the request by hand
+const formHtml = require("node:fs").readFileSync("index.html", "utf8");
+const accepts = (field, value) => {
+  const input = formHtml.match(new RegExp(`<input[^>]* name="${field}"[^>]*>`))[0];
+  assert.ok(input.includes(" required "), field);
+  return new RegExp(`^(?:${input.match(/ pattern="([^"]+)"/)[1]})$`, "v").test(value);
+};
+for (const [field, value, ok] of [["guest", "Niño", true], ["guest", "   ", false], ["mobile", "0917 000 0000", true], ["mobile", "+63 (917) 000-0000", true], ["mobile", "-------", false], ["mobile", "call me", false], ["mobile", "123 456", false]])
+  assert.equal(accepts(field, value), ok, `${field}: ${value}`);
+
 // nothing in a request is trusted
 const good = { checkIn: "2027-03-13", nights: 1, pax: 10, exclusive: false, name: "Ma. Cristina Dela Cruz-Niño", mobile: "+63 917 000 0000", email: "Guest@Example.com", notes: "=IMPORTXML(1)", shownTotal: 10000 };
 const refused = change => backend.validate({ ...good, ...change }, today).error;
@@ -101,7 +111,7 @@ assert.ok(backend.validate({ ...good, pax: 90 }, today).booking); // the most gu
 assert.match(refused({ pax: 91 }), /up to 90 guests/);
 for (const change of [
   { checkIn: "2026-11-29" }, { checkIn: "2027-02-30" }, { checkIn: "2029-01-01" }, { pax: 501 }, { pax: "10; DROP" }, { nights: 31 },
-  { name: "=HYPERLINK(1)" }, { name: "" }, { mobile: "call me" }, { email: "nope" }, { email: "a@b.com, victim@x.com" },
+  { name: "=HYPERLINK(1)" }, { name: "" }, { mobile: "call me" }, { mobile: "" }, { mobile: "-------" }, { mobile: "123 456" }, { email: "nope" }, { email: "a@b.com, victim@x.com" },
 ]) assert.ok(refused(change), JSON.stringify(change));
 
 // the email carries the quotation, the down payment and the payment details, and never the guest's notes

@@ -72,7 +72,7 @@ function validate(d, today) {
   if (b.checkIn < today) return { error: "That date has already passed." };
   if (b.checkIn > addDays(today, 550)) return { error: "We take bookings up to 18 months ahead." };
   if (!/^\p{L}[\p{L} .,'-]*$/u.test(b.name)) return { error: "Please enter your name using letters only." };
-  if (!/^\+?[\d ()-]{7,20}$/.test(b.mobile)) return { error: "Please enter a valid mobile number." };
+  if (!/^\+?[ ()-]*(\d[ ()-]*){7,15}$/.test(b.mobile)) return { error: "Please enter a valid mobile number." };
   if (!/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[a-z]{2,}$/.test(b.email)) return { error: "Please enter a valid email address." };
   return { booking: b };
 }
