@@ -175,10 +175,12 @@ const line = "A 50% down payment is needed, and ₱1,000 per person in March. Ch
 for (const ok of ["Un acompte de 50 % est requis, et 1 000 ₱ par personne en mars. Arrivée à 14:00.", "需支付50%订金，3月每人₱1,000。入住时间为14:00。"]) assert.ok(safeTranslation(line, ok), ok);
 for (const bad of ["50% to GCash 0917 123 4567", "GCash 09 17 12 34 56 7", "GCash ٠٩١٧١٢٣٤٥٦٧", "GCash ０９１７１２３４５６７", "Pay ₱100 per person", "Pay at evil.com", "Pay me@evil"]) assert.ok(!safeTranslation(line, bad), bad);
 
+assert.ok(safeTranslation("Per night: ₱500 per person. In March and April: ₱700.", "1泊：1人あたり500ペソ。3月と4月：700ペソ。")); // the price answer, as the translator writes it
+
 // ---- translations (lang.js) ----
 
 const fs = require("node:fs");
-const { LANGUAGES, TEXT } = require("./lang.js");
+const { LANGUAGES, TEXT, ASK_LANGUAGE, LANGUAGE_NAMES, languageAsked, writtenIn, readable } = require("./lang.js");
 const others = Object.keys(LANGUAGES).filter(code => code !== "en");
 const filledIn = text => (text.match(/\{\w+\}/g) || []).sort().join(); // the {parts} the page fills in
 
@@ -197,5 +199,22 @@ for (const [, text] of page.matchAll(/(?:alt|aria-label|placeholder|data-q)="([^
 for (const [, text] of fs.readFileSync("app.js", "utf8").matchAll(/\b[Tt]\("([^"]+)"/g)) needed.push(text);
 assert.ok(needed.length > 100);
 for (const text of needed) assert.ok(TEXT[text], `no translation in lang.js for: ${text}`);
+
+// The chat asks for the visitor's language: in every language of the menu, and it understands the answer.
+assert.deepStrictEqual([Object.keys(ASK_LANGUAGE), Object.keys(LANGUAGE_NAMES)], [Object.keys(LANGUAGES), Object.keys(LANGUAGES)]);
+for (const [message, code] of [
+  ...Object.entries(LANGUAGES).map(([code, name]) => [name, code]), // the buttons under the question
+  ["English please", "en"], ["No, switch it back to English", "en"], ["Korean to English", "en"], ["switch to Japanese from Korean", "ja"], ["I am Korean", "ko"], ["Tagalog po", "fil"], ["pakipalit sa Ingles", "en"],
+  ["영어", "en"], ["영어로 바꿔 주세요", "en"], ["한국어로 해주세요", "ko"], ["영어 가능한가요?", "en"], ["英語", "en"], ["英語に戻してください", "en"], ["日本語でお願いします", "ja"], ["英語に変えてくれませんか", "en"],
+  ["英文", "en"], ["请换回英文", "en"], ["能不能换成英文", "en"], ["我说中文", "zh"], ["普通話", "zh"], ["Mag-Tagalog tayo", "fil"], ["I'd like English", "en"],
+  ["English, no Korean", "en"], ["No Korean", ""], ["한국어 말고 영어로", "en"], ["日本語がわからないので英語にしてください", "en"], ["不要中文，要英文", "en"], ["change to English from the Korean version", "en"],
+  ["switch back", "en"], ["ibalik mo po", "en"], ["원래대로 돌려주세요", "en"], ["元に戻して", "en"], ["换回来", "en"], // without a name: the language before this one
+  ["change language", "ask"], ["언어 변경", "ask"], ["Ibang wika", "ask"], ["他の言語はありますか？", "ask"], ["请问怎么换语言？", "ask"], ["Spanish", "other"], ["Español", "other"],
+  ["do you have a Japanese brand", ""], ["is your staff Korean", ""], ["I do not speak English", ""], ["영어 못해요", ""], ["英語は話せません", ""], ["我不会说英文", ""], ["how much", ""], ["hapon po", ""], ["ok", ""], ["영어 주소 주세요", ""], ["我要英文地址", ""], ["돈 돌려주세요", ""], ["get back to me", ""], ["", ""],
+]) assert.strictEqual(languageAsked(message, "en"), code, `language asked for in: ${message}`);
+assert.strictEqual(languageAsked("go back", ""), ""); // nothing to switch back to
+for (const [message, japanese, code] of [["안녕하세요", false, "ko"], ["inverter type 설치 얼마예요?", false, "ko"], ["こんにちは", false, "ja"], ["料金", true, "ja"], ["多少钱", false, "zh"], ["how much", false, ""], ["My name is 王伟, are you open on Sunday?", false, ""], ["مرحبا", false, ""]])
+  assert.strictEqual(writtenIn(message, japanese), code, `language of: ${message}`);
+for (const [text, to, good] of [["흔한 문제입니다.", "ko", true], ["点検", "ja", true], ["这是", "zh-CN", true], ["C'est courant.", "fr", true], ["‚±‚ê‚ÍA‹ÆŠE", "ja", false]]) assert.strictEqual(readable(text, to), good, text);
 
 console.log("all checks passed");

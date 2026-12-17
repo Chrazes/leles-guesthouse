@@ -331,6 +331,72 @@ const TEXT = {
     ja: "どの言語でもチャットできます。英語とフィリピン語以外の言語は、オンライン翻訳サービスを通して翻訳されます。",
     zh: "您可以使用任何语言聊天。英语和菲律宾语以外的语言将通过在线翻译服务翻译。",
   },
+  "This website is now in English. To change it, tell me the language you want, or use the language icon at the top of the page.": {
+    fil: "Naka-Filipino na po ang website. Para ibalik sa English, sabihin lang po sa akin ang “English”, o gamitin ang language icon sa itaas ng page.",
+    ko: "이제 웹사이트가 한국어로 표시됩니다. 영어로 되돌리려면 “영어”라고 입력하시거나 페이지 상단의 언어 아이콘을 이용해 주세요.",
+    ja: "ウェブサイトを日本語に切り替えました。英語に戻すには、「英語」と入力するか、ページ上部の言語アイコンをご利用ください。",
+    zh: "网站已切换为中文。如需换回英文，请输入“英文”，或使用页面顶部的语言图标。",
+  },
+  "How can I help you?": { fil: "Ano po ang maitutulong ko?", ko: "무엇을 도와드릴까요?", ja: "どのようなご用件でしょうか？", zh: "请问有什么可以帮您？" },
+  "This website does not have that language, but you can write to me in it. I will answer through an online translator.": {
+    fil: "Hindi po available ang language na iyan sa website, pero pwede po kayong mag-message sa akin gamit iyan. Sasagot po ako gamit ang online translator.",
+    ko: "이 웹사이트는 해당 언어를 지원하지 않지만, 그 언어로 메시지를 보내셔도 됩니다. 온라인 번역기를 통해 답변해 드립니다.",
+    ja: "このウェブサイトはその言語に対応していませんが、その言語でメッセージをお送りいただけます。オンライン翻訳を通してお答えします。",
+    zh: "本网站暂不支持该语言，但您可以用该语言发消息，我会通过在线翻译回复您。",
+  },
 };
 
-if (typeof module !== "undefined") module.exports = { LANGUAGES, TEXT }; // lets test.js check the translations
+// ---- the chat asks for the visitor's language, and can switch the website ----
+
+const ASK_LANGUAGE = { en: "What is your language?", fil: "Anong wika po ang gusto ninyo?", ko: "어떤 언어를 사용하시나요?", ja: "ご希望の言語は何ですか？", zh: "您使用哪种语言？" };
+
+// How people name each language. "Hapon" also means afternoon, so it is not here.
+const LANGUAGE_NAMES = {
+  en: /\benglish\b|\bingl[eé]s\b|영어|英語|英语|英文/,
+  fil: /\b(?:filipino|pilipino|(?:mag|nag|magta|nagta|pa)?tagalog|taglish)\b|필리핀어|타갈로그어?|フィリピン語|タガログ語|菲律宾语|菲律賓語|他加禄语/,
+  ko: /\b(?:korean|koreano|hangul)\b|한국어|한국말|한글|韓国語|韩语|韓語|韩文|韓文/,
+  ja: /\b(?:japanese|nihongo|hapones)\b|일본어|일본말|日本語|日语|日語|日文/,
+  zh: /\b(?:chinese|mandarin|intsik)\b|중국어|중국말|中国語|中文|汉语|漢語|华语|華語|普通话|普通話|国语|國語|简体|簡體|繁体|繁體/,
+};
+const NAMED = `(?:${Object.values(LANGUAGE_NAMES).map(names => names.source).join("|")})`, ANY_LANGUAGE = new RegExp(NAMED, "g");
+const OTHER_LANGUAGE = /\b(?:spanish|espa[ñn]ol|french|fran[cç]ais|german|deutsch|italiano?|portuguese|portugu[eê]s|russian|arabic|vietnamese|thai|indonesian|bahasa|bisaya|cebuano|ilocano|ilonggo)\b|русский|العربية|ภาษาไทย|tiếng việt/;
+// The language a visitor does not want: "from Korean", "no Korean", "I do not speak English", "영어 못해요", "英語は話せません", "不要中文".
+const BETWEEN = `(?:(?!${NAMED})[^,，、。.!?！？\\n])*?`;
+const UNWANTED = new RegExp(`\\bfrom (?:the )?${NAMED}|(?:\\b(?:no|not|don'?t|can'?t|cannot|hindi|huwag|wag)\\b|不(?:会|會|懂|说|說|要|想|是|用|能)|[别別]用)${BETWEEN}${NAMED}`
+  + `|${NAMED}${BETWEEN}(?:못|몰라|모르|아니|말고|싫|안 ?[돼되](?!나요|요? ?\\?)|ない(?!です|か)|ません(?!か)|ダメ|だめ|無理|苦手|[看听聽]不懂|不行)`, "g");
+const SWITCH_BACK = /\b(?:switch|change|go|put|turn|set)\b.*\bback\b|\b(?:paki|buma)?i?balik\b|원래대로|되돌려|돌려|元に戻|もとに戻|戻して|换回|換回|切回|改回/;
+// The other words of a request to change the language. "Do you have a Japanese brand?" has words that are not here, so it is not one.
+const SWITCH_WORDS = [
+  /\b(?:please|pls|plz|switch|change|translate|set|make|turn|put|go|return|back|to|in|into|the|this|that|it|site|website|web|page|chat|version|languages?|can|could|you|u|do|speak|talk|reply|answer|use|i'd|i'm|i'll|i|id|im|am|we|me|my|is|want|would|like|prefer|need|now|no|ok|okay|yes|yeah|hi|hello|again|only|just|let's|lets|and|a|what|which|have|other|another|different|thanks|thank|po|opo|sa|ng|ang|na|nga|lang|nalang|naman|muna|sana|ko|mo|ka|ako|tayo|pa|paki|pakipalit|pakiibalik|pakibalik|palitan|palit|ipalit|ibalik|balik|bumalik|dati|ilipat|gawing|gawin|gusto|gamitin|wika|iba|ibang|pwede|puwede|ba|bang|yung|mag|salamat)\b/g,
+  /웹사이트|홈페이지|사이트|페이지|화면|다른|언어|원래대로|되돌려|돌려|돌아가|바꿔|바꾸|변경|전환|사용|번역|답변|말씀|말해|부탁|드려요|드립니다|합니다|습니다|할게요|씁니다|써요|쓸게요|겠어요|겠|주시겠어요|주실래요|주실|주세요|해줘|줘|싶어요|싶|입니다|이에요|예요|안녕하세요|가능|한가요|있나요|되나요|돼요|해요|아니요|아니오|아니|에서|수|다시|이제|저는|나는|으로|로|를|을|은|는|이|가|좀|해|하고|고|놔|요|네/g,
+  /ウェブサイト|サイト|ページ|言語|切り替え|切替|変更|変え|戻し|戻す|もどし|表示|翻訳|話せます|話します|話せ|使い|お願い|大丈夫|いただけ|ください|下さい|くれません|くれます|もらえます|できます|したい|たい|します|して|です|ます|あり|から|ので|元|他|別|私|また|に|を|で|は|が|へ|の|も|と|て|か|い|し|す/g,
+  /可不可以|网站|網站|网页|網頁|页面|頁面|语言|語言|不好意思|麻烦|麻煩|谢谢|謝謝|请问|請問|怎么|怎麼|其|它|原来|原來|原本|翻译|翻譯|一下|可以|切换|切換|请|請|把|将|將|用|说|說|讲|講|看|我|你|您|想|要|会|會|能|有|别|別|換|换|切|改|成|回|到|为|為|来|來|给|給|吧|吗|嗎|的|了|是|再|帮|幫|好/g,
+];
+
+// What a message asks for: the code of one of LANGUAGES, "ask" (a change, without saying to which language), "other" (a language the website
+// does not have) or "" (not about the language at all). before: the language to switch back to.
+function languageAsked(message, before) {
+  const t = message.toLowerCase().normalize("NFC").replace(/[’‘]/g, "'").replace(/([会會是要想能])不\1/g, "$1").replace(UNWANTED, " "); // 能不能 is "can", not "cannot"
+  const named = (t.match(ANY_LANGUAGE) || []).pop(); // "Korean to English": the last one
+  const rest = SWITCH_WORDS.reduce((left, words) => left.replace(words, " "), t.replace(ANY_LANGUAGE, " ").replace(OTHER_LANGUAGE, " ")).replace(/[^\p{L}\p{N}]/gu, "");
+  // With a language named, one leftover Korean, Japanese or Chinese letter is a word ending. Two are a word, like "address" in 英文地址.
+  if (/\p{Script=Latin}|\p{N}/u.test(rest) || rest.length > (named ? 1 : 0)) return "";
+  if (named) return Object.keys(LANGUAGE_NAMES).find(code => LANGUAGE_NAMES[code].test(named));
+  if (before && SWITCH_BACK.test(t)) return before;
+  return OTHER_LANGUAGE.test(t) ? "other" : /\blanguages?\b|\bwika\b|언어|言語|语言|語言/.test(t) ? "ask" : "";
+}
+
+// The language a message is written in, as far as its letters tell: "ko", "ja", "zh" or "". Chinese characters alone can be Japanese too.
+// A few such letters in an English sentence, like a name, do not count.
+function writtenIn(message, japanese) {
+  const count = letters => (message.match(letters) || []).length;
+  const korean = count(/\p{Script=Hangul}/gu), kana = count(/[\p{Script=Hiragana}\p{Script=Katakana}]/gu), han = count(/\p{Script=Han}/gu);
+  if (!korean && !kana && !han || (korean + kana + han) * 3 < count(/\p{Script=Latin}/gu)) return "";
+  return korean ? "ko" : kana || japanese ? "ja" : "zh";
+}
+
+// The online translator sometimes returns scrambled letters ("‚±‚ê") for Korean, Japanese or Chinese. Such a text is not shown.
+const LETTERS = { ko: /\p{Script=Hangul}/u, ja: /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u, zh: /\p{Script=Han}/u };
+const readable = (text, to) => !LETTERS[to.slice(0, 2)] || LETTERS[to.slice(0, 2)].test(text);
+
+if (typeof module !== "undefined") module.exports = { LANGUAGES, TEXT, ASK_LANGUAGE, LANGUAGE_NAMES, languageAsked, writtenIn, readable }; // lets test.js check the translations
