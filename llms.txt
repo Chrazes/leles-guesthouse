@@ -1,0 +1,28 @@
+# Lele's Guesthouse
+
+> A guesthouse with a swimming pool for groups in Lian, Batangas, Philippines. Families, friends and teams can swim, cook, eat and sleep in one place. It hosts up to 90 guests at one time.
+
+## What is there
+- Swimming pool
+- Air-conditioned rooms: 2 rooms for 15 guests each, 4 rooms for 10, 4 rooms for 5 and 2 rooms for 2
+- Kitchen and dining area, roof deck, lounge
+- WiFi and parking
+
+## Rates per night, in Philippine pesos
+- PHP 500 per person
+- March and April (peak season): PHP 700 per person on weekdays, PHP 1,000 on Saturday and Sunday
+- Groups of 20 to 30 guests: PHP 16,000 flat
+- Exclusive use of the whole guesthouse: PHP 25,000 for up to 50 guests
+- A 50% down payment secures the date. It is non-refundable. Online payment only.
+
+## Good to know
+- Check-in is 2:00 PM and check-out is 12:00 noon
+- Guests bring their own plates, glasses, spoons and forks
+- The website shows which dates are free and gives the price for a date and group size right away
+- The website is in English, Filipino, Korean, Japanese and Chinese
+
+## Booking and contact
+- Website and booking form: https://chrazes.github.io/leles-guesthouse/
+- Call or text: +63 917 821 9560
+- Messenger: https://m.me/LelesGuestHouse
+- Email: leles.guesthouse@gmail.com

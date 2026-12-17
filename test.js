@@ -217,4 +217,11 @@ for (const [message, japanese, code] of [["안녕하세요", false, "ko"], ["inv
   assert.strictEqual(writtenIn(message, japanese), code, `language of: ${message}`);
 for (const [text, to, good] of [["흔한 문제입니다.", "ko", true], ["点検", "ja", true], ["这是", "zh-CN", true], ["C'est courant.", "fr", true], ["‚±‚ê‚ÍA‹ÆŠE", "ja", false]]) assert.strictEqual(readable(text, to), good, text);
 
+// llms.txt tells ChatGPT and other AIs about the guesthouse: its prices, house facts and contact details are the ones in config.js
+{
+  const C = require("./config.js"), R = C.rates, llms = require("node:fs").readFileSync("llms.txt", "utf8"), php = n => `PHP ${n.toLocaleString("en-US")}`;
+  for (const fact of [C.name, C.address, C.phone, C.messenger, C.email, C.checkIn, C.checkOut, `up to ${C.maxGuests} guests`, `${C.downPaymentPercent}% down payment`, `${R.groupMin} to ${R.groupMax} guests`, `up to ${R.exclusivePax} guests`,
+    ...[R.perPerson, R.perPersonPeak, R.perPersonPeakWeekend, R.groupPrice, R.exclusivePrice].map(php), ...C.rooms.map(([rooms, guests]) => `${rooms} rooms for ${guests}`)]) assert.ok(llms.includes(fact), `llms.txt lacks: ${fact}`);
+}
+
 console.log("all checks passed");
