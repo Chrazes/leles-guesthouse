@@ -180,7 +180,7 @@ assert.ok(safeTranslation("Per night: ₱500 per person. In March and April: ₱
 // ---- translations (lang.js) ----
 
 const fs = require("node:fs");
-const { LANGUAGES, TEXT, ASK_LANGUAGE, LANGUAGE_NAMES, languageAsked, writtenIn, readable } = require("./lang.js");
+const { LANGUAGES, TEXT, ASK_LANGUAGE, LANGUAGE_NAMES, languageAsked, writtenIn, readable, CHAT_TEXT } = require("./lang.js"), { OURS_ONLY } = require("./quote.js");
 const others = Object.keys(LANGUAGES).filter(code => code !== "en");
 const filledIn = text => (text.match(/\{\w+\}/g) || []).sort().join(); // the {parts} the page fills in
 
@@ -198,7 +198,7 @@ for (const [, text] of page.matchAll(/>([^<>]+)</g)) if (text.trim() && !same.in
 for (const [, text] of page.matchAll(/(?:alt|aria-label|placeholder|data-q)="([^"]+)"/g)) needed.push(text);
 for (const [, text] of fs.readFileSync("app.js", "utf8").matchAll(/\b[Tt]\("([^"]+)"/g)) needed.push(text);
 assert.ok(needed.length > 100);
-for (const text of needed) assert.ok(TEXT[text], `no translation in lang.js for: ${text}`);
+for (const text of needed) assert.ok(TEXT[text] || CHAT_TEXT[text], `no translation in lang.js for: ${text}`);
 
 // The chat asks for the visitor's language: in every language of the menu, and it understands the answer.
 assert.deepStrictEqual([Object.keys(ASK_LANGUAGE), Object.keys(LANGUAGE_NAMES)], [Object.keys(LANGUAGES), Object.keys(LANGUAGES)]);
@@ -216,6 +216,27 @@ assert.strictEqual(languageAsked("go back", ""), ""); // nothing to switch back 
 for (const [message, japanese, code] of [["안녕하세요", false, "ko"], ["inverter type 설치 얼마예요?", false, "ko"], ["こんにちは", false, "ja"], ["料金", true, "ja"], ["多少钱", false, "zh"], ["how much", false, ""], ["My name is 王伟, are you open on Sunday?", false, ""], ["مرحبا", false, ""]])
   assert.strictEqual(writtenIn(message, japanese), code, `language of: ${message}`);
 for (const [text, to, good] of [["흔한 문제입니다.", "ko", true], ["点検", "ja", true], ["这是", "zh-CN", true], ["C'est courant.", "fr", true], ["‚±‚ê‚ÍA‹ÆŠE", "ja", false]]) assert.strictEqual(readable(text, to), good, text);
+assert.ok(!safeTranslation("Call us.", "请拨打〇九一七一二三四五六七") && !safeTranslation("Call us.", "공구일칠 일이삼 사오육칠로 전화하세요") && !safeTranslation("Call us.", "Visit evil。com"), "a phone number in number words, a link");
+assert.ok(!readable("加微信 fakeid", "zh", "Contact us.") && readable("GCash로 결제하실 수 있습니다", "ko", "You can pay by GCash."), "a Latin word the English line lacks");
+
+// The chat's lines about money or contacts never go through the public translator, so each has our own Korean, Japanese and Chinese, with the same numbers.
+// The chat part of app.js runs here as on the page: with config.js as it is, and without the booking script or the address.
+for (const [english, versions] of Object.entries(CHAT_TEXT)) for (const code of ["ko", "ja", "zh"]) assert.ok(versions[code] && filledIn(versions[code]) === filledIn(english), `${code} with the same {parts} for the chat's: ${english}`);
+const vm = require("node:vm"), app = fs.readFileSync("app.js", "utf8");
+let checked = 0;
+for (const config of [CONFIG, { ...CONFIG, address: "", bookingEndpoint: "" }]) {
+  const site = vm.createContext({ CONFIG: config, form: { nights: { max: 30 } } }); // 30: the nights field in index.html
+  for (const file of ["lang.js", "quote.js"]) vm.runInContext(fs.readFileSync(file, "utf8"), site);
+  const { reply, sorry, OWN } = vm.runInContext(app.slice(0, app.indexOf("// ---- availability calendar")) + app.slice(app.indexOf("// ---- chat bot"), app.indexOf("const log =")) + ";({ reply, sorry, OWN })", site);
+  for (const message of ["how do I book", "how much", "how do I pay", "exclusive", "contact", "where is it", "zzz", "5 pax shared", "1 pax", "25 pax", "10 pax exclusive", "60 pax exclusive",
+    "8 pax exclusive jan 10 1 night", "5 pax shared march 15 2 nights", "100 nights"])
+    for (const line of (reply(message) || sorry()).split("\n")) if (OURS_ONLY.test(line)) for (const code of ["ko", "ja", "zh"]) {
+      const ours = OWN.get(line)?.[code];
+      assert.ok(ours && safeTranslation(line, ours) && readable(ours, code, line), `lang.js has no safe ${code} for the chat's: ${line} (${ours})`);
+      checked++;
+    }
+}
+assert.ok(checked > 60, "the chat's money lines were checked");
 
 // llms.txt tells ChatGPT and other AIs about the guesthouse: its prices, house facts and contact details are the ones in config.js
 {

@@ -346,6 +346,56 @@ const TEXT = {
   },
 };
 
+// The chat's lines about money and contacts, and their parts: these never go to the public translator (own() in app.js, OURS_ONLY in quote.js).
+// {peak} and {weekend} are months and days in that language; {who} and {nights} are filled in from the parts below them.
+const CHAT_TEXT = {
+  "Send a booking request on this page and we will email you the payment details.": {
+    ko: "이 페이지에서 예약 요청을 보내 주시면 결제 안내를 이메일로 보내 드리겠습니다.",
+    ja: "こちらのページから予約リクエストをお送りいただければ、お支払い方法の詳細をメールでお知らせいたします。",
+    zh: "请在本页面提交预订申请，我们会通过电子邮件将付款详情发送给您。",
+  },
+  "For the payment details, please message us:": { ko: "결제 안내는 메시지로 문의해 주십시오:", ja: "お支払い方法の詳細については、メッセージでお問い合わせください：", zh: "如需了解付款详情，请给我们留言：" },
+  "Exclusive use of the whole guesthouse is {price} per night for up to {n} guests.": {
+    ko: "게스트하우스 전체 대관은 최대 {n}명까지 박당 {price}입니다.",
+    ja: "ゲストハウス全体の貸切は、最大{n}名様まで {price}／泊です。",
+    zh: "整个民宿包场每晚 {price}，最多可入住 {n} 位客人。",
+  },
+  "Per night: {price} per person. In {peak} (peak season): {peakWeekday} on weekdays, {peakWeekend} on weekends ({weekend}). Groups of {min}–{max}: {group} flat. Exclusive use: {exclusive} for up to {n} guests.": {
+    ko: "박당 요금: 인당 {price}입니다. {peak}(성수기)에는 평일 {peakWeekday}, 주말({weekend}) {peakWeekend}입니다. {min}~{max}명 단체: 박당 정액 요금 {group}입니다. 전체 대관: 최대 {n}명까지 박당 {exclusive}입니다.",
+    ja: "ご宿泊料金は、おひとり様 {price}／泊です。{peak}（繁忙期）は平日 {peakWeekday}、週末（{weekend}）{peakWeekend}です。{min}～{max}名様のグループは定額料金 {group}／泊です。貸切は最大{n}名様まで {exclusive}／泊です。",
+    zh: "每晚价格：每人 {price}。{peak}（旺季）：平日 {peakWeekday}，周末（{weekend}）{peakWeekend}。{min} 至 {max} 位客人的团体：每晚固定价格 {group}。包场：每晚 {exclusive}，最多 {n} 位客人。",
+  },
+  "Please message us for directions:": { ko: "오시는 길은 메시지로 문의해 주십시오:", ja: "アクセス方法については、メッセージでお問い合わせください：", zh: "如需路线指引，请给我们留言：" },
+  "You can reach us here:": { ko: "다음 연락처로 연락하실 수 있습니다:", ja: "こちらからご連絡いただけます：", zh: "您可以通过以下方式联系我们：" },
+  "For exclusive stays of more than {n} guests we quote directly. Please message us:": {
+    ko: "{n}명을 초과하는 전체 대관 숙박은 요금을 개별적으로 안내해 드립니다. 메시지로 문의해 주십시오:",
+    ja: "{n}名様を超える貸切のご宿泊は、個別に料金をご案内いたします。メッセージでお問い合わせください：",
+    zh: "超过 {n} 位客人的包场住宿，我们将单独告知价格。请给我们留言：",
+  },
+  "{who}: {price} for {nights}.": { ko: "{who}: {nights} 기준 {price}입니다.", ja: "{who}：{nights}で {price}です。", zh: "{who}：{nights}，共 {price}。" },
+  "{who}: {price} per night.": { ko: "{who}: 박당 {price}입니다.", ja: "{who}：{price}／泊です。", zh: "{who}：每晚 {price}。" },
+  "{who}: {price} per night. In {peak} (peak season): {peakWeekday} on weekdays, {peakWeekend} on weekends.": {
+    ko: "{who}: 박당 {price}입니다. {peak}(성수기)에는 평일 {peakWeekday}, 주말 {peakWeekend}입니다.",
+    ja: "{who}：{price}／泊です。{peak}（繁忙期）は平日 {peakWeekday}、週末 {peakWeekend}です。",
+    zh: "{who}：每晚 {price}。{peak}（旺季）：平日 {peakWeekday}，周末 {peakWeekend}。",
+  },
+  "{n} guest": { ko: "{n}명", ja: "{n}名様", zh: "{n} 位客人" },
+  "{n} guests": { ko: "{n}명", ja: "{n}名様", zh: "{n} 位客人" },
+  ", exclusive use": { ko: ", 전체 대관", ja: "、貸切", zh: "，包场" },
+  "{n} night": { ko: "{n}박", ja: "{n}泊", zh: "{n} 晚" },
+  "{n} nights": { ko: "{n}박", ja: "{n}泊", zh: "{n} 晚" },
+  "You can book up to {n} nights here. For a longer stay, please contact us:": {
+    ko: "이 페이지에서는 최대 {n}박까지 예약하실 수 있습니다. 더 긴 숙박을 원하시면 다음 연락처로 문의해 주십시오:",
+    ja: "こちらのページでは最大{n}泊までご予約いただけます。より長いご滞在をご希望の場合は、こちらまでご連絡ください：",
+    zh: "此处最多可预订 {n} 晚。如需更长时间入住，请联系我们：",
+  },
+  "Sorry, I do not know that one yet. I can help with rates, rooms, available dates, check-in and booking. For anything else, please contact us:": {
+    ko: "죄송합니다. 그 내용은 아직 안내해 드리기 어렵습니다. 요금, 객실, 예약 가능한 날짜, 체크인 및 예약 관련 문의를 도와드릴 수 있습니다. 그 밖의 문의는 다음 연락처로 연락해 주십시오:",
+    ja: "申し訳ございません。その件についてはまだお答えできません。料金、お部屋、空き状況、チェックイン、ご予約についてご案内できます。その他のお問い合わせは、こちらまでご連絡ください：",
+    zh: "抱歉，这个问题我暂时还无法回答。我可以为您介绍价格、房间、可预订日期、入住和预订事宜。其他问题请联系我们：",
+  },
+};
+
 // ---- the chat asks for the visitor's language, and can switch the website ----
 
 const ASK_LANGUAGE = { en: "What is your language?", fil: "Anong wika po ang gusto ninyo?", ko: "어떤 언어를 사용하시나요?", ja: "ご希望の言語は何ですか？", zh: "您使用哪种语言？" };
@@ -397,6 +447,8 @@ function writtenIn(message, japanese) {
 
 // The online translator sometimes returns scrambled letters ("‚±‚ê") for Korean, Japanese or Chinese. Such a text is not shown.
 const LETTERS = { ko: /\p{Script=Hangul}/u, ja: /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u, zh: /\p{Script=Han}/u };
-const readable = (text, to) => !LETTERS[to.slice(0, 2)] || LETTERS[to.slice(0, 2)].test(text);
+// english: the line it translates. A Latin word it does not have ("WeChat fakeid") is not shown.
+const readable = (text, to, english = "") => !LETTERS[to.slice(0, 2)] || LETTERS[to.slice(0, 2)].test(text)
+  && (text.normalize("NFKC").match(/\p{Script=Latin}+/gu) || []).every(word => english.toLowerCase().includes(word.toLowerCase()));
 
-if (typeof module !== "undefined") module.exports = { LANGUAGES, TEXT, ASK_LANGUAGE, LANGUAGE_NAMES, languageAsked, writtenIn, readable }; // lets test.js check the translations
+if (typeof module !== "undefined") module.exports = { LANGUAGES, TEXT, ASK_LANGUAGE, LANGUAGE_NAMES, languageAsked, writtenIn, readable, CHAT_TEXT }; // lets test.js check the translations

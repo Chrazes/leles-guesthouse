@@ -81,8 +81,11 @@ function findStay(text, today) {
 // Up to three small numbers are fine: "March" becomes 3月 and 2:00 PM becomes 14:00. So is 1: "per person" becomes 1人.
 const numbersIn = s => (s.normalize("NFKC").match(/\p{Nd}+(?:[.,\s]\p{Nd}{3})*(?!\p{Nd})/gu) || []).map(n => Number(n.replace(/[.,\s]/g, "")));
 function safeTranslation(english, translated) {
+  translated = translated.normalize("NFKC"); // ｅｖｉｌ．ｃｏｍ is evil.com
   const known = [1, ...numbersIn(english)], extra = numbersIn(translated).filter(n => !known.includes(n));
-  return extra.length <= 3 && extra.every(n => n <= 24) && !/https?:|www\.|@|\.[a-z]{2,}/i.test(translated);
+  return extra.length <= 3 && extra.every(n => n <= 24) && !/https?:|www\.|@|\.[a-z]{2,}|[a-z\d]。[a-z]{2,}/i.test(translated) && !SPELLED.test(translated);
 }
+const SPELLED = /(?:[〇零幺一二三四五六七八九两兩壹贰貳叁參肆伍陆陸柒捌玖][\s・、,，-]*){5}|(?:[공영일이삼사오육륙칠팔구][\s-]*){7}/u; // a phone number written in words: 〇九一七…
+const OURS_ONLY = /₱|gcash|bank|\bpay|refund|reach us|contact us|message us/i; // lines about money or contacts: our own translation (own() in app.js) or English, never the public translator's
 
-if (typeof module !== "undefined") module.exports = { quote, addDays, firstBooked, findStay, downPayment, safeTranslation };
+if (typeof module !== "undefined") module.exports = { quote, addDays, firstBooked, findStay, downPayment, safeTranslation, OURS_ONLY };
