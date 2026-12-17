@@ -225,7 +225,7 @@ for (const [english, versions] of Object.entries(CHAT_TEXT)) for (const code of 
 const vm = require("node:vm"), app = fs.readFileSync("app.js", "utf8");
 let checked = 0;
 for (const config of [CONFIG, { ...CONFIG, address: "", bookingEndpoint: "" }]) {
-  const site = vm.createContext({ CONFIG: config, form: { nights: { max: 30 } } }); // 30: the nights field in index.html
+  const site = vm.createContext({ CONFIG: config, form: { nights: { max: 30 } }, top: "window", self: "window" }); // 30: the nights field in index.html; top and self alike: a page not inside a frame
   for (const file of ["lang.js", "quote.js"]) vm.runInContext(fs.readFileSync(file, "utf8"), site);
   const { reply, sorry, OWN } = vm.runInContext(app.slice(0, app.indexOf("// ---- availability calendar")) + app.slice(app.indexOf("// ---- chat bot"), app.indexOf("const log =")) + ";({ reply, sorry, OWN })", site);
   for (const message of ["how do I book", "how much", "how do I pay", "exclusive", "contact", "where is it", "zzz", "5 pax shared", "1 pax", "25 pax", "10 pax exclusive", "60 pax exclusive",
@@ -244,5 +244,8 @@ assert.ok(checked > 60, "the chat's money lines were checked");
   for (const fact of [C.name, C.address, C.phone, C.messenger, C.email, C.checkIn, C.checkOut, `up to ${C.maxGuests} guests`, `${C.downPaymentPercent}% down payment`, `${R.groupMin} to ${R.groupMax} guests`, `up to ${R.exclusivePax} guests`,
     ...[R.perPerson, R.perPersonPeak, R.perPersonPeakWeekend, R.groupPrice, R.exclusivePrice].map(php), ...C.rooms.map(([rooms, guests]) => `${rooms} rooms for ${guests}`)]) assert.ok(llms.includes(fact), `llms.txt lacks: ${fact}`);
 }
+
+// The page hides when another site shows it in a frame (clickjacking), and a saved language like "constructor" is ignored.
+assert.ok(["if (top !== self) document.documentElement.hidden = true;", "if (!Object.keys(LANGUAGES).includes(lang)) lang = \"en\";"].every(line => app.includes(line)), "app.js lost its frame or saved-language check");
 
 console.log("all checks passed");

@@ -1,4 +1,5 @@
 // Page behaviour: language menu, rates, contact, calendar, booking form, chat bot. Settings live in config.js, translations in lang.js.
+if (top !== self) document.documentElement.hidden = true; // another site showing this page in a frame (clickjacking): show nothing. GitHub Pages cannot send frame-ancestors.
 
 const $ = id => document.getElementById(id);
 const R = CONFIG.rates;
@@ -9,7 +10,7 @@ const peso = n => "₱" + n.toLocaleString("en-PH");
 
 let lang = "en";
 try { lang = localStorage.getItem("lang") || lang; } catch {} // the browser may have storage switched off
-if (!LANGUAGES[lang]) lang = "en";
+if (!Object.keys(LANGUAGES).includes(lang)) lang = "en"; // not LANGUAGES[lang]: "constructor" would pass
 let before = lang === "en" ? "" : "en"; // the language to go back to when a visitor tells the chat "switch back"
 const left = new Set(); // the languages the visitor switched away from: writing in one does not switch the website back to it
 const pageLocale = () => lang === "en" ? "en-PH" : lang; // for dates, months and weekdays, which the browser translates itself
