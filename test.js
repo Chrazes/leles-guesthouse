@@ -218,6 +218,10 @@ for (const [message, japanese, code] of [["안녕하세요", false, "ko"], ["inv
 for (const [text, to, good] of [["흔한 문제입니다.", "ko", true], ["点検", "ja", true], ["这是", "zh-CN", true], ["C'est courant.", "fr", true], ["‚±‚ê‚ÍA‹ÆŠE", "ja", false]]) assert.strictEqual(readable(text, to), good, text);
 assert.ok(!safeTranslation("Call us.", "请拨打〇九一七一二三四五六七") && !safeTranslation("Call us.", "공구일칠 일이삼 사오육칠로 전화하세요") && !safeTranslation("Call us.", "Visit evil。com"), "a phone number in number words, a link");
 assert.ok(!readable("加微信 fakeid", "zh", "Contact us.") && readable("GCash로 결제하실 수 있습니다", "ko", "You can pay by GCash."), "a Latin word the English line lacks");
+// A line without money words gets no payment words from the translator ("pay the deposit in cash to our agent"); the honest ones are MyMemory's own.
+for (const [translated, good] of [["订金请付现金给我们的代理", false], ["예약금은 카톡으로 송금해 주세요", false], ["料金は現金で担当者にお支払いください", false], ["请用现 金交给我们的人", false], ["请用现\u200b金交给我们的人", false], ["Pague el anticipo en efectivo a nuestro agente.", false],
+  ["请告诉我您的入住日期和房客人数，以便我提供准确的价格。", true], ["正確な料金をお知らせするため、日付とゲスト人数をお知らせください。", true], ["정확한 요금을 알려드리려면 날짜와 게스트 인원수를 알려주세요.", true]])
+  assert.equal(safeTranslation("Tell me your date and number of guests for an exact price.", translated), good, translated);
 
 // The chat's lines about money or contacts never go through the public translator, so each has our own Korean, Japanese and Chinese, with the same numbers.
 // The chat part of app.js runs here as on the page: with config.js as it is, and without the booking script or the address.

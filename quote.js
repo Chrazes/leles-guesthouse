@@ -81,11 +81,21 @@ function findStay(text, today) {
 // Up to three small numbers are fine: "March" becomes 3月 and 2:00 PM becomes 14:00. So is 1: "per person" becomes 1人.
 const numbersIn = s => (s.normalize("NFKC").match(/\p{Nd}+(?:[.,\s]\p{Nd}{3})*(?!\p{Nd})/gu) || []).map(n => Number(n.replace(/[.,\s]/g, "")));
 function safeTranslation(english, translated) {
-  translated = translated.normalize("NFKC"); // ｅｖｉｌ．ｃｏｍ is evil.com
+  translated = translated.normalize("NFKC").replace(/\p{Cf}/gu, ""); // ｅｖｉｌ．ｃｏｍ is evil.com, and hidden characters go
   const known = [1, ...numbersIn(english)], extra = numbersIn(translated).filter(n => !known.includes(n));
-  return extra.length <= 3 && extra.every(n => n <= 24) && !/https?:|www\.|@|\.[a-z]{2,}|[a-z\d]。[a-z]{2,}/i.test(translated) && !SPELLED.test(translated);
+  return extra.length <= 3 && extra.every(n => n <= 24) && !/https?:|www\.|@|\.[a-z]{2,}|[a-z\d]。[a-z]{2,}/i.test(translated) && !SPELLED.test(translated)
+    && (OURS_ONLY.test(english) || !PAYMENT.test(translated.replace(/([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])\s+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/gu, "$1"))); // 现 金 is 现金
 }
 const SPELLED = /(?:[〇零幺一二三四五六七八九两兩壹贰貳叁參肆伍陆陸柒捌玖][\s・、,，-]*){5}|(?:[공영일이삼사오육륙칠팔구][\s-]*){7}/u; // a phone number written in words: 〇九一七…
 const OURS_ONLY = /₱|gcash|bank|\bpay|refund|reach us|contact us|message us/i; // lines about money or contacts: our own translation (own() in app.js) or English, never the public translator's
+// Payment, bank and chat-app words. A translated line whose English has no money words may not have them: a planted line could tell guests to pay
+// an agent in cash. Words that honest translations of our lines use are left out: 定金 (in 固定金额, a flat price), 예약금 (in 예약금액), 라인 and ライン (online).
+// shortcut: a word list, so other wording or a word spelled apart still gets through; serving our own ko/ja/zh for every chat line would close that.
+const PAYMENT = new RegExp([
+  /결제|송금|입금|이체|지불|계좌|통장|은행|현금|선금|선불|보증금|수수료|카톡|카카오|위챗|텔레그램|왓츠앱|알리페이|큐알|대리인|에이전트/, // Korean
+  /振込|振り込|払込|払い込|振替|送金|入金|現金|口座|支払|しはらい|ふりこみ|前金|手付金|保証金|デポジット|手数料|銀行|代理|エージェント|カカオ|ウィーチャット|テレグラム|ワッツアップ|アリペイ|ペイペイ/, // Japanese
+  /付款|支付|订金|訂金|押金|预付|預付|首付|收款|打款|现金|現金|转账|轉賬|轉帳|转帐|汇款|匯款|账户|帳戶|賬戶|帐户|账号|帳號|賬號|帐号|银行|銀行|保证金|保證金|手续费|手續費|代理|中介|微信|电报|電報|二维码|二維碼|扫码|掃碼/, // Chinese
+  /en efectivo|anticipo|paiement|payer|virement|en espèces|acompte|arrhes|zahlung|bezahl|überweis|bargeld|kaution|konto|оплат|наличн|задаток|залог|реквизит|телеграм|вотсап|โอนเงิน|เงินสด|มัดจำ|bayar|tunai|rekening|uang muka|chuyển khoản|tiền mặt|thanh toán|đặt cọc|tiền cọc|tài khoản/, // Spanish, French, German, Russian, Thai, Indonesian, Vietnamese
+].map(words => words.source).join("|").normalize("NFKC"), "iu"); // NFKC like the translation: มัดจำ changes
 
 if (typeof module !== "undefined") module.exports = { quote, addDays, firstBooked, findStay, downPayment, safeTranslation, OURS_ONLY };
