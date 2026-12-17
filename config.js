@@ -6,7 +6,7 @@ const CONFIG = {
   phone: "+63 917 821 9560",
   messenger: "LelesGuestHouse", // the part after facebook.com/ in the page's link
   email: "leles.guesthouse@gmail.com",
-  address: "Lian, Philippines",
+  address: "Lian, Batangas, Philippines",
 
   checkIn: "2:00 PM",
   checkOut: "12:00 noon",
