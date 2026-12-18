@@ -394,6 +394,63 @@ const CHAT_TEXT = {
     ja: "申し訳ございません。その件についてはまだお答えできません。料金、お部屋、空き状況、チェックイン、ご予約についてご案内できます。その他のお問い合わせは、こちらまでご連絡ください：",
     zh: "抱歉，这个问题我暂时还无法回答。我可以为您介绍价格、房间、可预订日期、入住和预订事宜。其他问题请联系我们：",
   },
+  // Every other line of the chat: Korean, Japanese and Chinese never go to the public translator.
+  "{rooms} rooms for {guests} guests each": { ko: "객실 {rooms}개, 객실당 {guests}명", ja: "{rooms}室（各{guests}名様）", zh: "{rooms} 间客房，每间可住 {guests} 位客人" },
+  "{rooms} room for {guests} guests each": { ko: "객실 {rooms}개, 객실당 {guests}명", ja: "{rooms}室（各{guests}名様）", zh: "{rooms} 间客房，每间可住 {guests} 位客人" },
+  "Check-in is {checkIn} and check-out is {checkOut}.": { ko: "체크인은 {checkIn}, 체크아웃은 {checkOut}입니다.", ja: "チェックインは{checkIn}、チェックアウトは{checkOut}です。", zh: "入住时间为{checkIn}，退房时间为{checkOut}。" },
+  "Tell me your date and number of guests for an exact price.": { ko: "날짜와 인원수를 알려 주시면 정확한 요금을 안내해 드리겠습니다.", ja: "日付と人数を教えていただければ、正確な料金をお知らせします。", zh: "请告诉我日期和人数，我会为您算出准确的价格。" },
+  "You can book 1 to {max} nights. Prices are per night. Check-in is {checkIn} and check-out is {checkOut}.": {
+    ko: "1박부터 최대 {max}박까지 예약하실 수 있습니다. 요금은 1박 기준입니다. 체크인은 {checkIn}, 체크아웃은 {checkOut}입니다.",
+    ja: "1泊から{max}泊までご予約いただけます。料金は1泊あたりです。チェックインは{checkIn}、チェックアウトは{checkOut}です。",
+    zh: "可预订 1 至 {max} 晚。价格按每晚计算。入住时间为{checkIn}，退房时间为{checkOut}。",
+  },
+  "Tell me your dates, for example \"January 1-2\", and I will check them.": {
+    ko: "원하시는 날짜(예: “1월 1-2일”)를 알려 주시면 확인해 드리겠습니다.",
+    ja: "ご希望の日程を「1月1〜2日」のように教えていただければ、確認いたします。",
+    zh: "请告诉我您的日期，例如“1月1-2日”，我会为您查询。",
+  },
+  "Tell me the date, for example \"March 15\", and I will check it. You can also see the calendar on this page.": {
+    ko: "날짜(예: “3월 15일”)를 알려 주시면 확인해 드리겠습니다. 이 페이지의 달력에서도 확인하실 수 있습니다.",
+    ja: "日付を「3月15日」のように教えていただければ、確認いたします。このページのカレンダーでもご確認いただけます。",
+    zh: "请告诉我日期，例如“3月15日”，我会为您查询。您也可以查看本页面上的日历。",
+  },
+  "Use the booking form on this page: pick your date and number of guests, see your price, then send us the request. Or tell me your date and number of guests here.": {
+    ko: "이 페이지의 예약 양식을 이용해 주세요. 날짜와 인원수를 선택하고 요금을 확인한 뒤 예약 요청을 보내 주시면 됩니다. 또는 여기에서 날짜와 인원수를 알려 주세요.",
+    ja: "このページの予約フォームをご利用ください。日付と人数を選んで料金をご確認のうえ、リクエストをお送りください。または、こちらで日付と人数を教えてください。",
+    zh: "请使用本页面的预订表单：选择日期和人数，查看价格，然后提交预订申请。您也可以在这里告诉我日期和人数。",
+  },
+  "We are at: {address}": { ko: "저희 위치는 다음과 같습니다: {address}", ja: "所在地はこちらです：{address}", zh: "我们的地址：{address}" },
+  "House rules:": { ko: "이용 규칙:", ja: "ハウスルール：", zh: "住宿守则：" },
+  "We have a swimming pool, air-conditioned rooms, WiFi, a kitchen and dining area, a lounge, a roof deck and parking. Please bring your own plates, glasses, spoons and forks. See the photos on this page.": {
+    ko: "수영장, 에어컨이 있는 객실, WiFi, 주방 및 식사 공간, 라운지, 루프 데크, 주차장이 있습니다. 접시, 컵, 숟가락, 포크는 직접 가져와 주세요. 이 페이지의 사진을 참고해 주세요.",
+    ja: "プール、エアコン付きのお部屋、WiFi、キッチンとダイニングスペース、ラウンジ、ルーフデッキ、駐車場がございます。お皿、グラス、スプーン、フォークはご持参ください。このページの写真もご覧ください。",
+    zh: "我们有游泳池、空调客房、WiFi、厨房和用餐区、休息室、屋顶露台和停车场。请自带盘子、杯子、勺子和叉子。详情请查看本页面上的照片。",
+  },
+  "You're welcome! Anything else?": { ko: "별말씀을요! 더 궁금하신 점이 있으신가요?", ja: "お役に立ててうれしいです！ほかに何かございますか？", zh: "不客气！还有其他需要帮忙的吗？" },
+  "Hello! Ask me about rates, available dates, check-in times or how to book.": {
+    ko: "안녕하세요! 요금, 예약 가능한 날짜, 체크인 시간, 예약 방법에 대해 물어보세요.",
+    ja: "こんにちは！料金、空き状況、チェックインの時間、予約方法についてお気軽にご質問ください。",
+    zh: "您好！您可以向我咨询价格、可预订日期、入住时间或预订方式。",
+  },
+  "Tell me your date and I will check if it is free.": { ko: "날짜를 알려 주시면 예약 가능한지 확인해 드리겠습니다.", ja: "日付を教えていただければ、空いているか確認いたします。", zh: "请告诉我日期，我会为您查询是否可以预订。" },
+  "Great! Tap the button below to open the booking form with your details filled in.": {
+    ko: "좋습니다! 아래 버튼을 누르시면 입력하신 내용이 채워진 예약 양식이 열립니다.",
+    ja: "かしこまりました！下のボタンをタップすると、ご入力内容が反映された予約フォームが開きます。",
+    zh: "太好了！请点击下方按钮，打开已为您填好信息的预订表单。",
+  },
+  "That date has already passed. Which date would you like?": { ko: "이미 지난 날짜입니다. 어느 날짜를 원하시나요?", ja: "その日付はすでに過ぎています。ご希望の日付をお知らせください。", zh: "该日期已经过去了。请问您想预订哪一天？" },
+  "Sorry, {date} is already booked. Tell me another date, or see the calendar on this page.": {
+    ko: "죄송합니다. {date}에는 이미 예약이 있습니다. 다른 날짜를 알려 주시거나 이 페이지의 달력을 확인해 주세요.",
+    ja: "申し訳ございません。{date}はすでに予約済みです。別の日付を教えていただくか、このページのカレンダーをご確認ください。",
+    zh: "抱歉，{date} 已被预订。请告诉我其他日期，或查看本页面上的日历。",
+  },
+  "{from} to {until} ({nights}) is available.": { ko: "{from}부터 {until}까지({nights}) 예약 가능합니다.", ja: "{from}から{until}まで（{nights}）ご予約いただけます。", zh: "{from}至{until}（{nights}）可以预订。" },
+  "How many guests are coming?": { ko: "몇 분이 오시나요?", ja: "何名様でお越しになりますか？", zh: "请问一共有几位客人？" },
+  "Okay! Tell me your date and number of guests and I will give you the price.": {
+    ko: "알겠습니다! 날짜와 인원수를 알려 주시면 요금을 안내해 드리겠습니다.",
+    ja: "承知しました！日付と人数を教えていただければ、料金をお知らせします。",
+    zh: "好的！请告诉我日期和人数，我会告诉您价格。",
+  },
 };
 
 // ---- the chat asks for the visitor's language, and can switch the website ----

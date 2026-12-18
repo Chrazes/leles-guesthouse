@@ -17,8 +17,8 @@ const pageLocale = () => lang === "en" ? "en-PH" : lang; // for dates, months an
 const fillIn = (text, values = {}) => text.replace(/\{(\w+)\}/g, (_, name) => values[name]);
 const T = (text, values) => fillIn(TEXT[text]?.[lang] || text, values); // the text in the picked language; a text that is not in lang.js stays as it is
 
-// Without a locale these are in English, for the chat bot and for the booking request that goes to the owner.
-const niceDate = (s, locale = "en-PH") => toDate(s).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+// Without a locale these are in English, for the chat bot and for the booking request that goes to the owner. "en" (own()'s English) is en-PH too.
+const niceDate = (s, locale = "en-PH") => toDate(s).toLocaleDateString(locale === "en" ? "en-PH" : locale, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 const listOf = (items, locale) => Intl.ListFormat ? new Intl.ListFormat(locale, { type: "conjunction" }).format(items) : items.join(", ");
 const peakNames = (locale = "en") => listOf(R.peakMonths.map(m => new Date(2000, m - 1).toLocaleString(locale, { month: "long" })), locale);
 const weekendNames = (locale = "en") => listOf(R.weekendDays.map(d => new Date(2001, 0, 7 + d).toLocaleString(locale, { weekday: "long" })), locale); // 7 Jan 2001 was a Sunday
@@ -30,8 +30,8 @@ const roomCount = CONFIG.rooms.reduce((n, [rooms]) => n + rooms, 0);
 const policyText = t => t("A {percent}% down payment is required to secure your date. The down payment is non-refundable. Online payment only.", { percent: CONFIG.downPaymentPercent });
 const tooManyText = t => t("We can host up to {n} guests at a time.", { n: CONFIG.maxGuests });
 const roomsText = t => t("{rooms} rooms for up to {guests} guests.", { rooms: roomCount, guests: CONFIG.maxGuests });
-// The chat's lines about money or contacts never go to the public translator (OURS_ONLY in quote.js). own() writes one in English
-// and keeps our own Korean, Japanese and Chinese for it, from CHAT_TEXT and TEXT in lang.js. text: a text there, or make(t, code) like policyText.
+// The chat's lines never go to the public translator in Korean, Japanese or Chinese, nor about money or contacts (OURS_ONLY in quote.js). own() writes
+// one in English and keeps our own Korean, Japanese and Chinese for it, from CHAT_TEXT and TEXT in lang.js. text: a text there, or make(t, code) like policyText.
 const OWN = new Map(); // English line → { ko, ja, zh }
 function own(text, values) {
   const make = typeof text === "function" ? text : t => t(text, values), english = make(fillIn, "en"), lines = english.split("\n");
@@ -39,8 +39,9 @@ function own(text, values) {
     .split("\n").forEach((line, i) => OWN.set(lines[i], { ...OWN.get(lines[i]), [code]: line }));
   return english;
 }
-const policy = own(policyText), tooMany = tooManyText(fillIn), roomsSummary = roomsText(fillIn);
-const roomList = CONFIG.rooms.map(([rooms, guests]) => `• ${plural(rooms, "room")} for ${guests} guests each`).join("\n");
+const policy = own(policyText), tooMany = own(tooManyText), roomsSummary = own(roomsText);
+const roomList = own(t => CONFIG.rooms.map(([rooms, guests]) => "• " + (rooms > 1 ? t("{rooms} rooms for {guests} guests each", { rooms, guests }) : t("{rooms} room for {guests} guests each", { rooms, guests }))).join("\n"));
+const times = t => ({ checkIn: t(CONFIG.checkIn), checkOut: t(CONFIG.checkOut) });
 
 const channels = [
   CONFIG.phone && ["Call or text", CONFIG.phone, "tel:" + CONFIG.phone.replace(/[^+\d]/g, "")],
@@ -248,7 +249,7 @@ const PAX = new RegExp(`(\\d+)\\s*(?:po\\s+)?(?:${GUEST_WORDS}|of us|kami(?:ng)?
 
 const policyFil = `Kailangan po ng ${CONFIG.downPaymentPercent}% down payment para ma-secure ang date ninyo. Non-refundable po ang down payment. Online payment lang po.`;
 const tooManyFil = `Hanggang ${CONFIG.maxGuests} guests po ang kasya sa amin.`;
-const rulesList = CONFIG.houseRules.map(rule => "• " + rule).join("\n") + "\n" + CONFIG.houseRulesNote;
+const rulesList = own(t => CONFIG.houseRules.map(rule => "• " + t(rule)).join("\n") + "\n" + t(CONFIG.houseRulesNote));
 
 // Each line: [words in the guest's message, the answer in English, the answer in Taglish]. The first line that matches wins.
 const ANSWERS = [
@@ -256,7 +257,7 @@ const ANSWERS = [
     policy + "\n" + (CONFIG.bookingEndpoint ? own("Send a booking request on this page and we will email you the payment details.") : own("For the payment details, please message us:") + "\n" + contactText),
     policyFil + (CONFIG.bookingEndpoint ? "\nMag-send po ng booking request sa page na ito at i-e-email namin ang payment details." : "\nPara sa payment details, i-message po kami:\n" + contactText)],
   [/che[ck]+.?in|che[ck]+.?out|what time|oras|early|\blate\b|time ?in|time ?out/,
-    `Check-in is ${CONFIG.checkIn} and check-out is ${CONFIG.checkOut}.`,
+    own(t => t("Check-in is {checkIn} and check-out is {checkOut}.", times(t))),
     `Ang check-in po ay ${CONFIG.checkIn} at ang check-out ay ${CONFIG.checkOut}.`],
   [/exclusive|private|whole|buong|solo|pribado/,
     own("Exclusive use of the whole guesthouse is {price} per night for up to {n} guests.", { price: peso(R.exclusivePrice), n: R.exclusivePax }),
@@ -265,32 +266,33 @@ const ANSWERS = [
     own((t, code) => t("Per night: {price} per person. In {peak} (peak season): {peakWeekday} on weekdays, {peakWeekend} on weekends ({weekend}). Groups of {min}–{max}: {group} flat. Exclusive use: {exclusive} for up to {n} guests.", {
       price: peso(R.perPerson), peak: peakNames(code), peakWeekday: peso(R.perPersonPeak), peakWeekend: peso(R.perPersonPeakWeekend), weekend: weekendNames(code),
       min: R.groupMin, max: R.groupMax, group: peso(R.groupPrice), exclusive: peso(R.exclusivePrice), n: R.exclusivePax,
-    })) + "\nTell me your date and number of guests for an exact price.",
+    })) + "\n" + own("Tell me your date and number of guests for an exact price."),
     `Per night po: ${peso(R.perPerson)} per person. Sa ${peakLabel} (peak season): ${peso(R.perPersonPeak)} sa weekdays, ${peso(R.perPersonPeakWeekend)} sa weekends (${weekendLabel}). Groups of ${R.groupMin}–${R.groupMax}: ${peso(R.groupPrice)} flat. Exclusive use: ${peso(R.exclusivePrice)} para sa hanggang ${R.exclusivePax} guests.\nSabihin po ninyo ang date at kung ilan kayo para sa exact price.`],
   [/night|how long|gabi|gaano katagal|ilang araw/,
-    `You can book 1 to ${form.nights.max} nights. Prices are per night. Check-in is ${CONFIG.checkIn} and check-out is ${CONFIG.checkOut}.\nTell me your dates, for example "January 1-2", and I will check them.`,
+    own(t => t("You can book 1 to {max} nights. Prices are per night. Check-in is {checkIn} and check-out is {checkOut}.", { max: form.nights.max, ...times(t) }))
+      + "\n" + own('Tell me your dates, for example "January 1-2", and I will check them.'),
     `Pwede po mag-book ng 1 hanggang ${form.nights.max} nights. Per night po ang presyo. Ang check-in ay ${CONFIG.checkIn} at ang check-out ay ${CONFIG.checkOut}.\nSabihin po ninyo ang dates, halimbawa "January 1-2", at iche-check ko.`],
   [/room|bed|sleep|accommodat|kwarto|kuwarto|kama\b|tulog|higaan/, roomsSummary + "\n" + roomList, `Meron po kaming ${roomCount} rooms para sa hanggang ${CONFIG.maxGuests} guests.\n${roomList}`],
   [/max|\bmost\b|limit|capacity|kasya|\bilan|how many.*(people|guest|pax|person|head|tao)|pinaka.?marami/, `${tooMany}\n${roomList}`, `${tooManyFil}\n${roomList}`],
   [/avail|vacan|bakante|date|\bsched|\bsked|kailan|kelan|slot|open|puno|fully/,
-    `Tell me the date, for example "March 15", and I will check it. You can also see the calendar on this page.`,
+    own('Tell me the date, for example "March 15", and I will check it. You can also see the calendar on this page.'),
     `Sabihin po ninyo ang date, halimbawa "March 15", at iche-check ko. Makikita rin po ang calendar sa page na ito.`],
   [BOOK,
-    "Use the booking form on this page: pick your date and number of guests, see your price, then send us the request. Or tell me your date and number of guests here.\n" + policy,
+    own("Use the booking form on this page: pick your date and number of guests, see your price, then send us the request. Or tell me your date and number of guests here.") + "\n" + policy,
     "Gamitin po ang booking form sa page na ito: piliin ang date at ilang guests, makikita ang presyo, tapos i-send ang request. O sabihin po dito ang date at kung ilan kayo.\n" + policyFil],
   [/where|location|\bloc\b|address|saan|\bsan\b|map|direction|landmark|waze|pumunta|papunta|commute/,
-    CONFIG.address ? `We are at: ${CONFIG.address}` : own("Please message us for directions:") + "\n" + contactText,
+    CONFIG.address ? own("We are at: {address}", { address: CONFIG.address }) : own("Please message us for directions:") + "\n" + contactText,
     CONFIG.address ? `Nasa ${CONFIG.address} po kami.` : "Para sa directions, i-message po kami:\n" + contactText],
-  [/rule|allowed|bawal|fined|penalt|drunk|litter|patakaran|multa|lasing|inom|alak|kalat|basura/, "House rules:\n" + rulesList, "House rules po:\n" + rulesList],
+  [/rule|allowed|bawal|fined|penalt|drunk|litter|patakaran|multa|lasing|inom|alak|kalat|basura/, own("House rules:") + "\n" + rulesList, "House rules po:\n" + rulesList],
   [/plate|plato|pinggan|glass|baso|spoon|fork|kutsara|tinidor|utensil|cutlery|kubyertos|pool|kitchen|cook|amenit|air.?con|parking|facilit|wi-?fi|internet|roof|deck|lounge|dining|swim|langoy|kusina|luto|erkon|paradahan|garahe|inclusion|included|kasali|ano.*meron/,
-    "We have a swimming pool, air-conditioned rooms, WiFi, a kitchen and dining area, a lounge, a roof deck and parking. Please bring your own plates, glasses, spoons and forks. See the photos on this page.",
+    own("We have a swimming pool, air-conditioned rooms, WiFi, a kitchen and dining area, a lounge, a roof deck and parking. Please bring your own plates, glasses, spoons and forks. See the photos on this page."),
     "Meron po kaming swimming pool, air-conditioned rooms, WiFi, kitchen at dining area, lounge, roof deck at parking. Magdala po kayo ng sariling plato, baso, kutsara at tinidor. Makikita po ang photos sa page na ito."],
   [/contact|phone|number|call|email|facebook|messenger|talk|owner|human|\bfb\b|\bpm\b|\bdm\b|message|msg|tawag|kausap|viber|whatsapp|resched|rebook|lipat/,
     own("You can reach us here:") + "\n" + contactText,
     "Pwede po ninyo kaming ma-contact dito:\n" + contactText],
-  [/thank|salamat|slmt|\b(ty|tnx|thx|tysm|tenks|thnx|thanx)\b/, "You're welcome! Anything else?", "Walang anuman po! May iba pa po ba kayong tanong?"],
+  [/thank|salamat|slmt|\b(ty|tnx|thx|tysm|tenks|thnx|thanx)\b/, own("You're welcome! Anything else?"), "Walang anuman po! May iba pa po ba kayong tanong?"],
   [/\b(hi|hello|helo|hey|kumusta|kamusta|musta)\b|inquir|tanong|question/,
-    "Hello! Ask me about rates, available dates, check-in times or how to book.",
+    own("Hello! Ask me about rates, available dates, check-in times or how to book."),
     "Hello po! Pwede po kayong magtanong tungkol sa rates, available dates, check-in times o kung paano mag-book."],
 ];
 
@@ -310,13 +312,13 @@ function priceText(pax, date, nights) {
   return (regular === weekday && regular === weekend ? L(own(t => t("{who}: {price} per night.", { who: who(t), price: peso(regular) })), `${who()}: ${peso(regular)} per night po.`)
     : L(own((t, code) => t("{who}: {price} per night. In {peak} (peak season): {peakWeekday} on weekdays, {peakWeekend} on weekends.", { who: who(t), price: peso(regular), peak: peakNames(code), peakWeekday: peso(weekday), peakWeekend: peso(weekend) })),
       `${who()}: ${peso(regular)} per night po. Sa ${peakLabel} (peak season): ${peso(weekday)} sa weekdays, ${peso(weekend)} sa weekends.`))
-    + L("\nTell me your date and I will check if it is free.", "\nSabihin po ang date at iche-check ko kung available.");
+    + L("\n" + own("Tell me your date and I will check if it is free."), "\nSabihin po ang date at iche-check ko kung available.");
 }
 
 // The guest agrees to the date and price just quoted ("book ko na", "sige po", "g"): ask() adds the booking link.
 function goBook() {
   ctx.offer = true;
-  return L("Great! Tap the button below to open the booking form with your details filled in.", "Sige po! Pindutin ang button sa ibaba para buksan ang booking form na may laman na ang details ninyo.");
+  return L(own("Great! Tap the button below to open the booking form with your details filled in."), "Sige po! Pindutin ang button sa ibaba para buksan ang booking form na may laman na ang details ninyo.");
 }
 
 // The answer to a message in English or Filipino, or "" when the bot does not understand it. answer() below picks the language first.
@@ -335,18 +337,20 @@ function reply(text) {
     const n = ctx.nights || 1;
     if (ctx.pax > CONFIG.maxGuests) { delete ctx.pax; return L(tooMany, tooManyFil); }
     if (n > form.nights.max) { delete ctx.nights; return L(own("You can book up to {n} nights here. For a longer stay, please contact us:", { n: form.nights.max }) + "\n", `Hanggang ${form.nights.max} nights po ang pwedeng i-book dito. Para sa mas mahabang stay, i-message po kami:\n`) + contactText; }
-    if (ctx.date && ctx.date < today) { delete ctx.date; return L("That date has already passed. Which date would you like?", "Lumipas na po ang date na iyan. Anong date po ang gusto ninyo?"); }
+    if (ctx.date && ctx.date < today) { delete ctx.date; return L(own("That date has already passed. Which date would you like?"), "Lumipas na po ang date na iyan. Anong date po ang gusto ninyo?"); }
     const clash = ctx.date && firstBooked(ctx.date, n, CONFIG.booked);
-    if (clash) { delete ctx.date; return L(`Sorry, ${niceDate(clash)} is already booked. Tell me another date, or see the calendar on this page.`, `Pasensya na po, booked na ang ${niceDate(clash)}. Sabihin po ang ibang date, o tingnan ang calendar sa page na ito.`); }
+    if (clash) { delete ctx.date; return L(own((t, code) => t("Sorry, {date} is already booked. Tell me another date, or see the calendar on this page.", { date: niceDate(clash, code) })),
+      `Pasensya na po, booked na ang ${niceDate(clash)}. Sabihin po ang ibang date, o tingnan ang calendar sa page na ito.`); }
     const until = ctx.date && `${niceDate(addDays(ctx.date, n))} (${plural(n, "night")})`;
-    const free = !ctx.date ? "" : L(`${niceDate(ctx.date)} to ${until} is available.\n`, `Available po ang ${niceDate(ctx.date)} hanggang ${until}.\n`); // its own line: the price line after it is one of own()'s
-    if (!ctx.pax) return free + L("How many guests are coming?", "Ilan po kayo?");
+    const free = !ctx.date ? "" : L(own((t, code) => t("{from} to {until} ({nights}) is available.", { from: niceDate(ctx.date, code), until: niceDate(addDays(ctx.date, n), code), nights: t(n > 1 ? "{n} nights" : "{n} night", { n }) })) + "\n",
+      `Available po ang ${niceDate(ctx.date)} hanggang ${until}.\n`); // its own line: the price line after it is one of own()'s
+    if (!ctx.pax) return free + L(own("How many guests are coming?"), "Ilan po kayo?");
     ctx.offer = !!ctx.date;
     return free + priceText(ctx.pax, ctx.date, n);
   }
   if (ctx.date && ctx.pax && BOOK.test(t)) return goBook();
   for (const [pattern, en, fil] of ANSWERS) if (pattern.test(t)) return L(en, fil);
-  if (YES.test(t)) return ctx.date && ctx.pax ? goBook() : L("Okay! Tell me your date and number of guests and I will give you the price.", "Sige po! Sabihin po ninyo ang date at kung ilan kayo, at ibibigay ko ang presyo.");
+  if (YES.test(t)) return ctx.date && ctx.pax ? goBook() : L(own("Okay! Tell me your date and number of guests and I will give you the price."), "Sige po! Sabihin po ninyo ang date at kung ilan kayo, at ibibigay ko ang presyo.");
   return "";
 }
 const sorry = () => L(own("Sorry, I do not know that one yet. I can help with rates, rooms, available dates, check-in and booking. For anything else, please contact us:") + "\n",
@@ -391,11 +395,11 @@ async function translate(text, from, to) {
   } catch {} // offline, too slow or over the day's limit: the bot carries on in English
   return null;
 }
-// An answer, translated line by line (the translator only takes short texts). A line about money or contacts gets our own translation (own() above) or stays
-// in English; contact details, and lines it cannot translate, stay as they are.
+// An answer, translated line by line (the translator only takes short texts). Korean, Japanese and Chinese, and a line about money or contacts, get our own
+// translation (own() above) or stay in English; contact details, and lines it cannot translate, stay as they are.
 const translateAnswer = async (text, to) => (await Promise.all(text.split("\n").map(async line => {
   const ours = OWN.get(line)?.[to.slice(0, 2)];
-  if (ours || OURS_ONLY.test(line)) return ours || line;
+  if (ours || OURS_ONLY.test(line) || /^(ko|ja|zh)/.test(to)) return ours || line;
   const shown = !contactText.includes(line) && (await translate(line, "en", to))?.text;
   return shown && safeTranslation(line, shown) && readable(shown, to, line) ? shown : line;
 }))).join("\n");
